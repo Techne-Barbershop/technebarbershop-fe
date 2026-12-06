@@ -10,9 +10,10 @@ export function getToken(): string | null {
 export function setToken(token: string, role?: string) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(TOKEN_KEY, token);
-  document.cookie = `token=${token}; path=/; max-age=86400; SameSite=Lax`;
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `token=${token}; path=/; max-age=86400; SameSite=Lax${secure}`;
   if (role) {
-    document.cookie = `role=${role}; path=/; max-age=86400; SameSite=Lax`;
+    document.cookie = `role=${role}; path=/; max-age=86400; SameSite=Lax${secure}`;
   }
 }
 
