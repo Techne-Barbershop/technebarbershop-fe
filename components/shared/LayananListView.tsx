@@ -8,9 +8,13 @@ import { useApiPath } from "@/lib/useApi";
 import type { Category, Service, CategoriesResponse } from "@/lib/types/admin";
 import { formatDuration, formatPrice } from "@/lib/utils/format";
 import ImageUpload from "@/components/admin/ImageUpload";
+import NumberInput from "@/components/ui/NumberInput";
 
 export default function LayananListView({ mode }: { mode: "admin" | "cashier" }) {
   const canEdit = mode === "admin";
+  // Services can also be edited by cashiers (backend PUT /api/admin/services is
+  // role-widened to ADMIN + CASHIER); create/delete stay admin-only.
+  const canEditServices = true;
   const [openCategories, setOpenCategories] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<{ type: "category" | "service"; id: string } | null>(null);
 
@@ -269,32 +273,32 @@ export default function LayananListView({ mode }: { mode: "admin" | "cashier" })
                             >
                               <Icon name="info" className="h-4 w-4" /> Detail
                             </button>
+                            {canEditServices && (
+                              <button
+                                onClick={() => {
+                                  setSvcForm({ 
+                                    name: service.name, 
+                                    duration_minutes: service.duration_minutes, 
+                                    price: service.price, 
+                                    description: service.description, 
+                                    image_url: service.image_url, 
+                                    category_id: service.category_id 
+                                  });
+                                  setModalState({ type: "service", mode: "edit", data: service });
+                                  setOpenDropdown(null);
+                                }}
+                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:text-black"
+                              >
+                                <Icon name="edit" className="h-4 w-4" /> Edit
+                              </button>
+                            )}
                             {canEdit && (
-                              <>
-                                <button
-                                  onClick={() => {
-                                    setSvcForm({ 
-                                      name: service.name, 
-                                      duration_minutes: service.duration_minutes, 
-                                      price: service.price, 
-                                      description: service.description, 
-                                      image_url: service.image_url, 
-                                      category_id: service.category_id 
-                                    });
-                                    setModalState({ type: "service", mode: "edit", data: service });
-                                    setOpenDropdown(null);
-                                  }}
-                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:text-black"
-                                >
-                                  <Icon name="edit" className="h-4 w-4" /> Edit
-                                </button>
-                                <button
-                                  onClick={() => handleDeleteService(service.service_id)}
-                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50"
-                                >
-                                  <Icon name="trash" className="h-4 w-4" /> Hapus
-                                </button>
-                              </>
+                              <button
+                                onClick={() => handleDeleteService(service.service_id)}
+                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50"
+                              >
+                                <Icon name="trash" className="h-4 w-4" /> Hapus
+                              </button>
                             )}
                           </div>
                         )}
@@ -384,11 +388,11 @@ export default function LayananListView({ mode }: { mode: "admin" | "cashier" })
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-semibold text-black">Harga (Rp)</label>
-              <input type="number" min={1} required value={svcForm.price} onChange={(e) => setSvcForm({ ...svcForm, price: String(e.target.value) })} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-black outline-none transition focus:border-black" />
+              <NumberInput min={1} required allowDecimal value={svcForm.price} onChange={(v) => setSvcForm({ ...svcForm, price: v === null ? "" : String(v) })} />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-semibold text-black">Durasi (Menit)</label>
-              <input type="number" min={1} required value={svcForm.duration_minutes} onChange={(e) => setSvcForm({ ...svcForm, duration_minutes: Number(e.target.value) })} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-black outline-none transition focus:border-black" />
+              <NumberInput min={1} required value={svcForm.duration_minutes} onChange={(v) => setSvcForm({ ...svcForm, duration_minutes: v ?? 0 })} />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-semibold text-black">Deskripsi Singkat</label>
