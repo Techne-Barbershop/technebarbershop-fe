@@ -176,24 +176,6 @@ export function getServiceById(id: string | null) {
 
 export const PAYMENT_METHODS: PaymentMethod[] = [
   {
-    id: "va",
-    name: "Virtual Account",
-    description:
-      "Transfer to a unique virtual account number via ATM, mobile or internet banking.",
-    icon: "building",
-    detail: {
-      label: "Virtual Account Number",
-      value: "8810 1234 5678 0012",
-    },
-    steps: [
-      "Your unique virtual account number is generated below.",
-      "Open your banking app or go to an ATM.",
-      "Select Transfer and enter the virtual account number.",
-      "Enter the total amount and confirm the transfer.",
-      "Your booking is confirmed automatically once the payment is received.",
-    ],
-  },
-  {
     id: "qris",
     name: "QRIS",
     description:
@@ -208,23 +190,6 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
       "Open any e-wallet or banking app and choose Scan / QRIS.",
       "Scan the QR code and check the amount shown.",
       "Confirm the payment in your app.",
-      "Your booking is confirmed instantly once the payment is received.",
-    ],
-  },
-  {
-    id: "ewallet",
-    name: "E-Wallet",
-    description:
-      "Pay instantly using GoPay, OVO, DANA or other supported e-wallets.",
-    icon: "wallet",
-    detail: {
-      label: "E-Wallet Number",
-      value: "0812 3456 7890",
-    },
-    steps: [
-      "Open your e-wallet app (GoPay, OVO, DANA).",
-      "Choose Send / Transfer and enter the e-wallet number above.",
-      "Enter the total amount and confirm with your PIN.",
       "Your booking is confirmed instantly once the payment is received.",
     ],
   },

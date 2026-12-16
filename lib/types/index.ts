@@ -44,7 +44,7 @@ export interface TimeSlot {
   available: boolean;
 }
 
-export type PaymentMethodId = "va" | "qris" | "ewallet";
+export type PaymentMethodId = "qris";
 
 export interface PaymentMethod {
   id: PaymentMethodId;
@@ -64,6 +64,7 @@ export interface BookingState {
   paymentMethod: PaymentMethod | null;
   reservationId: string | null;
   expiresAt: string | null;
+  serverTimeOffsetMs?: number;
 }
 
 export type ReservationStatus = "Booked" | "Completed" | "Canceled";

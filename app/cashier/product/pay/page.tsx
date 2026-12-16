@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { QRCodeCanvas } from "qrcode.react";
@@ -12,7 +12,7 @@ import { formatPrice } from "@/lib/utils/format";
 
 interface Product { product_id: string; name: string; price: string }
 
-export default function ProductPayPage() {
+function ProductPayContent() {
   const router = useRouter();
   const params = useSearchParams();
   const itemsStr = params.get("items") ?? "";
@@ -34,6 +34,8 @@ export default function ProductPayPage() {
   })();
 
   const [products, setProducts] = useState<Record<string, Product>>({});
+  const [loadingProducts, setLoadingProducts] = useState(true);
+  const [productsError, setProductsError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmAction, setConfirmAction] = useState<"CASH" | "QRIS" | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -51,7 +53,11 @@ export default function ProductPayPage() {
         const map: Record<string, Product> = {};
         (r.data.products || []).forEach((p: Product) => { map[p.product_id] = p; });
         setProducts(map);
-      });
+      })
+      .catch((err) => {
+        setProductsError(err instanceof Error ? err.message : "Gagal memuat daftar produk");
+      })
+      .finally(() => setLoadingProducts(false));
   }, []);
 
   const totalQty = items.reduce((s, i) => s + i.quantity, 0);
@@ -92,6 +98,11 @@ export default function ProductPayPage() {
         setQrBatchId("");
         setQrString("");
         setShowSuccess(true);
+      } else if (resp.data.payment_status === "CANCELLED" || resp.data.payment_status === "EXPIRED") {
+        stopQrPolling();
+        setQrBatchId("");
+        setQrString("");
+        setQrError("QRIS telah kedaluwarsa atau dibatalkan. Silakan buat QR baru.");
       }
     } catch {
       // polling errors are non-fatal
@@ -137,7 +148,12 @@ export default function ProductPayPage() {
       <div className="px-5 py-4 space-y-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Produk</h3>
-          {items.map((item) => {
+          {loadingProducts && <p className="py-3 text-sm text-gray-400">Memuat produk...</p>}
+          {productsError && <p className="py-3 text-sm text-red-600">{productsError}</p>}
+          {!loadingProducts && !productsError && items.length === 0 && (
+            <p className="py-3 text-sm text-gray-400">Tidak ada produk yang dipilih.</p>
+          )}
+          {!loadingProducts && items.map((item) => {
             const p = products[item.product_id];
             return (
               <div key={item.product_id} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
@@ -161,7 +177,7 @@ export default function ProductPayPage() {
           <div className="flex gap-3">
             <button
               onClick={() => setConfirmAction("CASH")}
-              disabled={submitting}
+              disabled={submitting || loadingProducts || items.length === 0 || !!productsError}
               className="flex-1 rounded-xl border border-black bg-white py-3 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50 hover:bg-gray-50"
             >
               <Icon name="wallet" className="mx-auto mb-1 h-5 w-5 text-gray-500" />
@@ -169,7 +185,7 @@ export default function ProductPayPage() {
             </button>
             <button
               onClick={() => setConfirmAction("QRIS")}
-              disabled={qrLoading}
+              disabled={qrLoading || loadingProducts || items.length === 0 || !!productsError}
               className="flex-1 rounded-xl border border-black bg-white py-3 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50 hover:bg-gray-50"
             >
               <Icon name="qrcode" className="mx-auto mb-1 h-5 w-5" />
@@ -203,6 +219,7 @@ export default function ProductPayPage() {
               <SecondaryButton className="flex-1" onClick={() => setConfirmAction(null)}>Kembali</SecondaryButton>
               <PrimaryButton 
                 className="flex-1"
+                disabled={submitting || qrLoading}
                 onClick={confirmAction === "CASH" ? handleCashConfirm : handleQrisConfirm}
               >
                 Ya, Lanjutkan
@@ -276,5 +293,13 @@ export default function ProductPayPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function ProductPayPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-gray-400">Memuat...</div>}>
+      <ProductPayContent />
+    </Suspense>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { QRCodeCanvas } from "qrcode.react";
+import { api } from "@/lib/api";
 import { useApiPath } from "@/lib/useApi";
 import type { CashierReservation, CashierReservationsResponse, WorkerReservationStatus } from "@/lib/types/admin";
 import { Icon } from "@/components/icons";
@@ -97,6 +98,7 @@ export default function CashierPage() {
       .map(([product_id, quantity]) => ({ product_id, quantity }));
   const [qrString, setQrString] = useState<string>("");
   const [qrLoading, setQrLoading] = useState(false);
+  const [acting, setActing] = useState(false);
   const [qrError, setQrError] = useState<string | null>(null);
   const [qrExpiresAt, setQrExpiresAt] = useState<number>(0);
   const [qrRemaining, setQrRemaining] = useState("");
@@ -174,7 +176,7 @@ export default function CashierPage() {
   const handleCheckout = async (res: CashierReservation) => {
     setCheckingOut(true);
     try {
-      await (await import("@/lib/api")).api(`/api/cashier/reservations/${res.reservation_id}/checkout`, {
+      await api(`/api/cashier/reservations/${res.reservation_id}/checkout`, {
         method: "POST",
         body: { products: productLines() },
       });
@@ -188,38 +190,50 @@ export default function CashierPage() {
   };
 
   const handleSelesai = async (res: CashierReservation) => {
+    if (acting) return;
     if (!window.confirm(`Tandai ${res.customer_name} sebagai Selesai?`)) return;
+    setActing(true);
     try {
-      await (await import("@/lib/api")).api(`/api/cashier/reservations/${res.reservation_id}/complete`, {
+      await api(`/api/cashier/reservations/${res.reservation_id}/complete`, {
         method: "POST",
       });
       setSelectedRes(null);
       refetch();
     } catch (err) {
       window.alert(err instanceof Error ? err.message : "Gagal menyelesaikan reservasi");
+    } finally {
+      setActing(false);
     }
   };
 
   const handleCancel = async (res: CashierReservation) => {
+    if (acting) return;
+    setActing(true);
     try {
-      await (await import("@/lib/api")).api(`/api/cashier/reservations/${res.reservation_id}/cancel`, {
+      await api(`/api/cashier/reservations/${res.reservation_id}/cancel`, {
         method: "POST",
       });
       setSelectedRes(null);
       refetch();
     } catch (err) {
       window.alert(err instanceof Error ? err.message : "Gagal membatalkan reservasi");
+    } finally {
+      setActing(false);
     }
   };
 
   const handleSendReceipt = async (res: CashierReservation) => {
+    if (acting) return;
+    setActing(true);
     try {
-      await (await import("@/lib/api")).api(`/api/cashier/reservations/${res.reservation_id}/send-receipt`, {
+      await api(`/api/cashier/reservations/${res.reservation_id}/send-receipt`, {
         method: "POST",
       });
       window.alert("Struk berhasil dikirim ke WhatsApp customer");
     } catch (err) {
       window.alert(err instanceof Error ? err.message : "Gagal mengirim struk");
+    } finally {
+      setActing(false);
     }
   };
 
@@ -227,7 +241,7 @@ export default function CashierPage() {
     if (!editingSchedule) return;
     setEditLoading(true);
     try {
-      await (await import("@/lib/api")).api(`/api/cashier/reservations/${editingSchedule.reservation_id}/schedule`, {
+      await api(`/api/cashier/reservations/${editingSchedule.reservation_id}/schedule`, {
         method: "PUT",
         body: {
           start_time: editStartTime,
@@ -279,7 +293,7 @@ export default function CashierPage() {
 
   const pollQrStatus = async (res: CashierReservation) => {
     try {
-      const resp = await (await import("@/lib/api")).api<{ data: CashierReservation }>(
+      const resp = await api<{ data: CashierReservation }>(
         `/api/cashier/reservations/${res.reservation_id}`,
       );
       const updated = resp.data;
@@ -332,7 +346,7 @@ export default function CashierPage() {
     setQrError(null);
     setQrLoading(true);
     try {
-      const resp = await (await import("@/lib/api")).api<{ data: { qr_string: string } }>(
+      const resp = await api<{ data: { qr_string: string } }>(
         `/api/cashier/reservations/${res.reservation_id}/qris`,
         { method: "POST", body: { products: productLines() } },
       );
@@ -376,6 +390,18 @@ export default function CashierPage() {
 
   return (
     <div className="flex flex-col pb-20">
+      {qrError && !qrRes && (
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          <span>{qrError}</span>
+          <button
+            type="button"
+            onClick={() => setQrError(null)}
+            className="rounded-md px-2 py-1 text-xs font-bold text-red-700 hover:bg-red-100"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
       <div className="sticky top-16 z-40 border border-gray-200 bg-white px-5 py-4 rounded-lg">
 
         <div className="flex items-center justify-between">
@@ -618,11 +644,11 @@ export default function CashierPage() {
             <div className="flex flex-row gap-3 justify-center">
               {paid(actionRes) ? (
                 <>
-                  <button className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-black w-40 h-32 text-sm font-bold text-white transition active:scale-95" onClick={() => { handleSelesai(actionRes); setActionRes(null); }}>
+                  <button disabled={acting} className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-black w-40 h-32 text-sm font-bold text-white transition active:scale-95 disabled:opacity-50" onClick={() => { handleSelesai(actionRes); setActionRes(null); }}>
                     <Icon name="check" className="h-10 w-10" />
                     <span>Selesai</span>
                   </button>
-                  <button className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-red-500 bg-white w-40 h-32 text-sm font-bold text-red-500 transition active:scale-95" onClick={() => { handleCancel(actionRes); setActionRes(null); }}>
+                  <button disabled={acting} className="flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-red-500 bg-white w-40 h-32 text-sm font-bold text-red-500 transition active:scale-95 disabled:opacity-50" onClick={() => setConfirmAction({ type: "CANCEL", res: actionRes })}>
                     <Icon name="close" className="h-10 w-10" />
                     <span>Batalkan</span>
                   </button>

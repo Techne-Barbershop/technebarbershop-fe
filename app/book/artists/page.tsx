@@ -12,7 +12,7 @@ import { ARTISTS } from "@/lib/constants";
 import { formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
-import { api } from "@/lib/api";
+import { api, resolveImageUrl } from "@/lib/api";
 
 export default function ArtistSelectionPage() {
   const router = useRouter();
@@ -20,6 +20,7 @@ export default function ArtistSelectionPage() {
   const [query, setQuery] = useState("");
   const [staffList, setStaffList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(
     state.artist?.id ?? null,
   );
@@ -27,11 +28,13 @@ export default function ArtistSelectionPage() {
   useEffect(() => {
     api<{ data: { staff: any[] } }>("/api/staff")
       .then((res) => {
+        setError(null);
         setStaffList(res.data.staff || []);
         setLoading(false);
       })
       .catch((err) => {
         console.error(err);
+        setError(err instanceof Error ? err.message : "Gagal memuat daftar kapster");
         setLoading(false);
       });
   }, []);
@@ -100,11 +103,14 @@ export default function ArtistSelectionPage() {
 
       <div className="mt-6 flex flex-col gap-4 pb-4">
         {loading && <p className="text-center text-sm text-gray-500 mt-10">Memuat kapster...</p>}
-        {artists.length === 0 ? (
+        {!loading && error && (
+          <p className="py-8 text-center text-[13px] text-red-500">{error}</p>
+        )}
+        {!loading && !error && artists.length === 0 ? (
           <p className="py-8 text-center text-[13px] text-graphite">
             No artists match your search.
           </p>
-        ) : (
+        ) : !loading && !error ? (
           artists.map((artist) => {
             const isSelected = selectedId === artist.id;
             return (
@@ -119,7 +125,7 @@ export default function ArtistSelectionPage() {
                 )}
               >
                 {artist.imageUrl ? (
-                  <img src={artist.imageUrl} alt={artist.name} className="aspect-[16/9] w-full object-cover" />
+                  <img src={resolveImageUrl(artist.imageUrl)} alt={artist.name} className="aspect-[16/9] w-full object-cover" />
                 ) : (
                   <ImagePlaceholder
                     icon="user"
@@ -153,7 +159,7 @@ export default function ArtistSelectionPage() {
               </div>
             );
           })
-        )}
+        ) : null}
       </div>
 
       <BottomBar>

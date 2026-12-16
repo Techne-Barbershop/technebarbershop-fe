@@ -10,9 +10,10 @@ export function getToken(): string | null {
 export function setToken(token: string, role?: string) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(TOKEN_KEY, token);
-  document.cookie = `token=${token}; path=/; max-age=86400; SameSite=Lax`;
+  const secureFlag = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `token=${token}; path=/; max-age=86400; SameSite=Lax${secureFlag}`;
   if (role) {
-    document.cookie = `role=${role}; path=/; max-age=86400; SameSite=Lax`;
+    document.cookie = `role=${role}; path=/; max-age=86400; SameSite=Lax${secureFlag}`;
   }
 }
 
@@ -21,6 +22,12 @@ export function clearToken() {
   window.localStorage.removeItem(TOKEN_KEY);
   document.cookie = "role=; path=/; max-age=0";
   document.cookie = "token=; path=/; max-age=0";
+}
+
+export function resolveImageUrl(url?: string | null): string {
+  if (!url) return "";
+  if (/^(https?:\/\/|data:|blob:)/i.test(url)) return url;
+  return `${API_URL}${url.startsWith("/") ? url : `/${url}`}`;
 }
 
 export class ApiError extends Error {
@@ -35,10 +42,11 @@ interface RequestOptions {
   method?: string;
   body?: unknown;
   query?: Record<string, string | number | undefined>;
+  signal?: AbortSignal;
 }
 
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, query } = options;
+  const { method = "GET", body, query, signal } = options;
 
   let url = `${API_URL}${path}`;
   if (query) {
@@ -60,6 +68,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal,
   });
 
   let payload: unknown = null;
@@ -74,8 +83,13 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 
   if (!res.ok) {
     if (res.status === 401 && typeof window !== "undefined") {
-      clearToken();
-      if (path !== "/api/login" && window.location.pathname !== "/login") {
+      const currentPath = window.location.pathname;
+      const isStaffRoute =
+        currentPath.startsWith("/admin") ||
+        currentPath.startsWith("/cashier") ||
+        currentPath.startsWith("/worker");
+      if (isStaffRoute && path !== "/api/login" && currentPath !== "/login") {
+        clearToken();
         window.location.href = "/login";
       }
     }

@@ -15,13 +15,16 @@ export default function CashierLayout({
   const { user, loading } = useAuth();
   const router = useRouter();
 
+  const normalizedRole = user?.role?.toUpperCase();
+  const isAllowed = normalizedRole === "CASHIER" || normalizedRole === "ADMIN";
+
   useEffect(() => {
-    if (!loading && (!user || (user.role !== "CASHIER" && user.role !== "ADMIN"))) {
+    if (!loading && (!user || !isAllowed)) {
       router.replace("/login");
     }
-  }, [loading, user, router]);
+  }, [loading, user, isAllowed, router]);
 
-  if (loading || !user || (user.role !== "CASHIER" && user.role !== "ADMIN")) {
+  if (loading || !user || !isAllowed) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-gray-50">
         <p className="text-sm text-gray-400">Memuat...</p>

@@ -6,48 +6,84 @@ import { useBooking } from "@/context/BookingContext";
 import { API_URL } from "@/lib/api";
 import { Icon } from "@/components/icons";
 
-export default function PaymentTimer() {
+interface PaymentTimerProps {
+  disabled?: boolean;
+  onSettled?: () => void;
+}
+
+export default function PaymentTimer({ disabled = false, onSettled }: PaymentTimerProps) {
   const { state, reset } = useBooking();
   const router = useRouter();
   const [timeLeft, setTimeLeft] = useState<number>(0);
 
   useEffect(() => {
-    if (!state.expiresAt) return;
+    if (disabled || !state.expiresAt) return;
 
     const target = new Date(state.expiresAt).getTime();
+    const offsetMs = state.serverTimeOffsetMs ?? 0;
 
     let expiredHandled = false;
-    const interval = setInterval(() => {
-      const now = new Date().getTime();
-      const diff = Math.floor((target - now) / 1000);
-      
-      if (diff <= 0) {
-        if (expiredHandled) return;
-        expiredHandled = true;
-        clearInterval(interval);
-        setTimeLeft(0);
-        if (state.reservationId) {
-          const token = localStorage.getItem("customer_token");
-          fetch(`${API_URL}/api/reservations/${state.reservationId}/cancel`, {
+    let cancelled = false;
+
+    const handleExpiry = async () => {
+      if (expiredHandled) return;
+      expiredHandled = true;
+      setTimeLeft(0);
+
+      if (state.reservationId) {
+        const token = localStorage.getItem("customer_token");
+        const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
+        try {
+          const cancelRes = await fetch(`${API_URL}/api/reservations/${state.reservationId}/cancel`, {
             method: "PATCH",
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-          }).catch(() => {});
+            headers,
+          });
+
+          if (!cancelRes.ok) {
+            // Check whether payment actually settled right before expiry
+            const statusRes = await fetch(`${API_URL}/api/reservations/${state.reservationId}`, { headers });
+            if (statusRes.ok) {
+              const statusJson = await statusRes.json();
+              const latestStatus = statusJson?.data?.status;
+              if (latestStatus === "BOOKED" || latestStatus === "COMPLETED") {
+                if (!cancelled) onSettled?.();
+                return;
+              }
+            }
+          }
+        } catch {
+          // Proceed with expiry redirect if network fails
         }
-        alert("Waktu pembayaran telah habis (maksimal 3 menit). Reservasi dan QRIS Anda otomatis dibatalkan.");
-        reset();
-        router.push("/");
+      }
+
+      if (cancelled) return;
+      alert("Waktu pembayaran telah habis (maksimal 3 menit). Reservasi dan QRIS Anda otomatis dibatalkan.");
+      reset();
+      router.push("/");
+    };
+
+    const tick = () => {
+      const serverNow = Date.now() + offsetMs;
+      const diff = Math.floor((target - serverNow) / 1000);
+      if (diff <= 0) {
+        clearInterval(interval);
+        void handleExpiry();
       } else {
         setTimeLeft(diff);
       }
-    }, 1000);
+    };
 
-    const initialDiff = Math.floor((target - new Date().getTime()) / 1000);
-    setTimeLeft(Math.max(0, initialDiff));
+    const interval = setInterval(tick, 1000);
+    tick();
 
-    return () => clearInterval(interval);
-  }, [state.expiresAt, state.reservationId, reset, router]);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [disabled, state.expiresAt, state.reservationId, state.serverTimeOffsetMs, onSettled, reset, router]);
 
-  if (!state.expiresAt) return null;
+  if (disabled || !state.expiresAt) return null;
 
   const m = Math.floor(timeLeft / 60);
   const s = timeLeft % 60;

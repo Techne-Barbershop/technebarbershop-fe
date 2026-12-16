@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Modal from "./Modal";
 import { cn } from "@/lib/utils/cn";
+import { todayJakartaISO } from "@/lib/utils/format";
 
 interface DateFilterModalProps {
   isOpen: boolean;
@@ -10,6 +11,24 @@ interface DateFilterModalProps {
   onApply: (startDate: string, endDate: string) => void;
   initialStartDate?: string;
   initialEndDate?: string;
+}
+
+function parseISOToUTCDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+}
+
+function formatUTCDateToISO(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysISO(iso: string, deltaDays: number): string {
+  const d = parseISOToUTCDate(iso);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return formatUTCDateToISO(d);
 }
 
 export default function DateFilterModal({
@@ -22,6 +41,7 @@ export default function DateFilterModal({
   const [startDate, setStartDate] = useState(initialStartDate);
   const [endDate, setEndDate] = useState(initialEndDate);
   const [activePreset, setActivePreset] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
 
   // Sync state when modal opens
   useEffect(() => {
@@ -29,136 +49,130 @@ export default function DateFilterModal({
       setStartDate(initialStartDate);
       setEndDate(initialEndDate);
       setActivePreset(null);
+      setDateError(null);
     }
   }, [isOpen, initialStartDate, initialEndDate]);
 
-  // Date Utilities
-  const formatDate = (date: Date) => {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  };
+  const presets = useMemo(
+    () => [
+      {
+        name: "Hari ini",
+        colSpan: 2,
+        getRange: (): [string, string] => {
+          const today = todayJakartaISO();
+          return [today, today];
+        },
+      },
+      {
+        name: "Bulan ini",
+        colSpan: 1,
+        getRange: (): [string, string] => {
+          const today = parseISOToUTCDate(todayJakartaISO());
+          const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
+          const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0));
+          return [formatUTCDateToISO(start), formatUTCDateToISO(end)];
+        },
+      },
+      {
+        name: "Kemarin",
+        colSpan: 1,
+        getRange: (): [string, string] => {
+          const yesterday = addDaysISO(todayJakartaISO(), -1);
+          return [yesterday, yesterday];
+        },
+      },
+      {
+        name: "7 hari sebelumnya",
+        colSpan: 2,
+        getRange: (): [string, string] => {
+          const end = todayJakartaISO();
+          const start = addDaysISO(end, -6);
+          return [start, end];
+        },
+      },
+      {
+        name: "30 hari sebelumnya",
+        colSpan: 2,
+        getRange: (): [string, string] => {
+          const end = todayJakartaISO();
+          const start = addDaysISO(end, -29);
+          return [start, end];
+        },
+      },
+      {
+        name: "Bulan kemarin",
+        colSpan: 1,
+        getRange: (): [string, string] => {
+          const today = parseISOToUTCDate(todayJakartaISO());
+          const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
+          const end = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
+          return [formatUTCDateToISO(start), formatUTCDateToISO(end)];
+        },
+      },
+      {
+        name: "Tahun kemarin",
+        colSpan: 1,
+        getRange: (): [string, string] => {
+          const today = parseISOToUTCDate(todayJakartaISO());
+          const prevYear = today.getUTCFullYear() - 1;
+          return [`${prevYear}-01-01`, `${prevYear}-12-31`];
+        },
+      },
+      {
+        name: "Tahun ini",
+        colSpan: 2,
+        getRange: (): [string, string] => {
+          const today = parseISOToUTCDate(todayJakartaISO());
+          const year = today.getUTCFullYear();
+          return [`${year}-01-01`, `${year}-12-31`];
+        },
+      },
+    ],
+    [],
+  );
 
-  const applyPreset = (presetName: string, getDates: () => [Date, Date]) => {
-    const [start, end] = getDates();
-    setStartDate(formatDate(start));
-    setEndDate(formatDate(end));
+  const applyPreset = (presetName: string, getRange: () => [string, string]) => {
+    const [start, end] = getRange();
+    setStartDate(start);
+    setEndDate(end);
     setActivePreset(presetName);
+    setDateError(null);
   };
-
-  // Preset Handlers
-  const presets = [
-    {
-      name: "Hari ini",
-      colSpan: 2,
-      getDates: () => {
-        const today = new Date();
-        return [today, today] as [Date, Date];
-      },
-    },
-    {
-      name: "Bulan ini",
-      colSpan: 1,
-      getDates: () => {
-        const date = new Date();
-        const start = new Date(date.getFullYear(), date.getMonth(), 1);
-        const end = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-        return [start, end] as [Date, Date];
-      },
-    },
-    {
-      name: "Kemarin",
-      colSpan: 1,
-      getDates: () => {
-        const yesterday = new Date();
-        yesterday.setDate(yesterday.getDate() - 1);
-        return [yesterday, yesterday] as [Date, Date];
-      },
-    },
-    {
-      name: "7 hari sebelumnya",
-      colSpan: 2,
-      getDates: () => {
-        const end = new Date();
-        const start = new Date();
-        start.setDate(start.getDate() - 7);
-        return [start, end] as [Date, Date];
-      },
-    },
-    {
-      name: "30 hari sebelumnya",
-      colSpan: 2,
-      getDates: () => {
-        const end = new Date();
-        const start = new Date();
-        start.setDate(start.getDate() - 30);
-        return [start, end] as [Date, Date];
-      },
-    },
-    {
-      name: "Bulan kemarin",
-      colSpan: 1,
-      getDates: () => {
-        const date = new Date();
-        const start = new Date(date.getFullYear(), date.getMonth() - 1, 1);
-        const end = new Date(date.getFullYear(), date.getMonth(), 0);
-        return [start, end] as [Date, Date];
-      },
-    },
-    {
-      name: "Tahun kemarin",
-      colSpan: 1,
-      getDates: () => {
-        const date = new Date();
-        const start = new Date(date.getFullYear() - 1, 0, 1);
-        const end = new Date(date.getFullYear() - 1, 11, 31);
-        return [start, end] as [Date, Date];
-      },
-    },
-    {
-      name: "Tahun ini",
-      colSpan: 2,
-      getDates: () => {
-        const date = new Date();
-        const start = new Date(date.getFullYear(), 0, 1);
-        const end = new Date(date.getFullYear(), 11, 31);
-        return [start, end] as [Date, Date];
-      },
-    },
-  ];
 
   const handleReset = () => {
     setStartDate("");
     setEndDate("");
     setActivePreset(null);
+    setDateError(null);
     onApply("", "");
     onClose();
   };
 
   const handleApply = () => {
+    if (startDate && endDate && startDate > endDate) {
+      setDateError("Tanggal mulai tidak boleh lebih besar dari tanggal selesai.");
+      return;
+    }
+    setDateError(null);
     onApply(startDate, endDate);
     onClose();
   };
 
-  // Check if current dates match a preset to highlight it, otherwise clear highlight if custom changed
   useEffect(() => {
     if (activePreset) {
       const preset = presets.find((p) => p.name === activePreset);
       if (preset) {
-        const [pStart, pEnd] = preset.getDates();
-        if (formatDate(pStart) !== startDate || formatDate(pEnd) !== endDate) {
+        const [pStart, pEnd] = preset.getRange();
+        if (pStart !== startDate || pEnd !== endDate) {
           setActivePreset(null);
         }
       }
     }
-  }, [startDate, endDate]);
-
+  }, [startDate, endDate, activePreset, presets]);
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Date Filter">
       <div className="flex flex-col md:flex-row gap-6">
-        
         {/* Left Side: Presets */}
         <div className="w-full md:w-1/3 shrink-0">
           <div className="grid grid-cols-2 gap-2">
@@ -166,13 +180,13 @@ export default function DateFilterModal({
               <button
                 key={preset.name}
                 type="button"
-                onClick={() => applyPreset(preset.name, preset.getDates)}
+                onClick={() => applyPreset(preset.name, preset.getRange)}
                 className={cn(
                   "py-2.5 px-3 text-xs font-semibold rounded-lg transition-colors text-center w-full",
                   preset.colSpan === 2 ? "col-span-2" : "col-span-1",
                   activePreset === preset.name
                     ? "bg-black text-white"
-                    : "bg-gray-50 text-gray-700 hover:bg-gray-200"
+                    : "bg-gray-50 text-gray-700 hover:bg-gray-200",
                 )}
               >
                 {preset.name}
@@ -192,6 +206,7 @@ export default function DateFilterModal({
                 onChange={(e) => {
                   setStartDate(e.target.value);
                   setActivePreset(null);
+                  setDateError(null);
                 }}
                 className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-black outline-none transition focus:border-black focus:bg-white"
               />
@@ -204,12 +219,17 @@ export default function DateFilterModal({
                 onChange={(e) => {
                   setEndDate(e.target.value);
                   setActivePreset(null);
+                  setDateError(null);
                 }}
                 className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-black outline-none transition focus:border-black focus:bg-white"
               />
             </div>
           </div>
-          
+
+          {dateError && (
+            <p className="mb-3 text-xs font-medium text-red-500">{dateError}</p>
+          )}
+
           <div className="mt-auto hidden md:block rounded-xl border border-gray-100 bg-gray-50/50 p-4 text-center">
             <p className="text-xs text-gray-500 mb-1">Pilih rentang tanggal khusus di atas,</p>
             <p className="text-xs text-gray-500">atau pilih jalan pintas di sebelah kiri.</p>

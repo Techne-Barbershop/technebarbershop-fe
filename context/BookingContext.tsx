@@ -10,15 +10,13 @@ import type {
 } from "@/lib/types";
 import type { Service } from "@/lib/types/admin";
 
-const TIMER_SECONDS = 3 * 60;
-
 type Action =
   | { type: "SET_SERVICES"; payload: Service[] }
   | { type: "SET_ARTIST"; payload: Artist }
   | { type: "SET_DATETIME"; payload: { date: string; time: string } }
   | { type: "SET_USER"; payload: UserDetails | null }
   | { type: "SET_PAYMENT"; payload: PaymentMethod }
-  | { type: "SET_RESERVATION"; payload: { id: string; expiresAt: string } }
+  | { type: "SET_RESERVATION"; payload: { id: string; expiresAt: string; serverTimeOffsetMs?: number } }
   | { type: "HYDRATE"; payload: BookingState }
   | { type: "RESET" };
 
@@ -31,6 +29,7 @@ const initialState: BookingState = {
   paymentMethod: null,
   reservationId: null,
   expiresAt: null,
+  serverTimeOffsetMs: 0,
 };
 
 function reducer(state: BookingState, action: Action): BookingState {
@@ -46,7 +45,12 @@ function reducer(state: BookingState, action: Action): BookingState {
     case "SET_PAYMENT":
       return { ...state, paymentMethod: action.payload };
     case "SET_RESERVATION":
-      return { ...state, reservationId: action.payload.id, expiresAt: action.payload.expiresAt };
+      return {
+        ...state,
+        reservationId: action.payload.id,
+        expiresAt: action.payload.expiresAt,
+        serverTimeOffsetMs: action.payload.serverTimeOffsetMs ?? 0,
+      };
     case "HYDRATE":
       return action.payload;
     case "RESET":
@@ -59,7 +63,6 @@ function reducer(state: BookingState, action: Action): BookingState {
 interface BookingContextValue {
   state: BookingState;
   dispatch: Dispatch<Action>;
-  timer: number;
   reset: () => void;
 }
 
@@ -67,7 +70,6 @@ const BookingContext = createContext<BookingContextValue | null>(null);
 
 export function BookingProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
-  const [timer, setTimer] = useState(TIMER_SECONDS);
   const [isHydrated, setIsHydrated] = useState(false);
 
   useEffect(() => {
@@ -79,7 +81,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       try {
         const parsed = JSON.parse(savedState);
         dispatch({ type: "HYDRATE", payload: parsed });
-      } catch (e) {
+      } catch {
         localStorage.removeItem("booking_state");
         window.location.replace("/");
       }
@@ -98,34 +100,15 @@ export function BookingProvider({ children }: { children: ReactNode }) {
     }
   }, [state, isHydrated]);
 
-  useEffect(() => {
-    if (!state.expiresAt) {
-      setTimer(TIMER_SECONDS);
-      return;
-    }
-
-    const target = new Date(state.expiresAt).getTime();
-    const update = () => {
-      const diff = Math.floor((target - Date.now()) / 1000);
-      setTimer(Math.max(0, diff));
-    };
-
-    update();
-    const id = setInterval(update, 1000);
-    return () => clearInterval(id);
-  }, [state.expiresAt]);
-
   const value = useMemo(
     () => ({
       state,
       dispatch,
-      timer,
       reset: () => {
         dispatch({ type: "RESET" });
-        setTimer(TIMER_SECONDS);
       },
     }),
-    [state, timer],
+    [state],
   );
 
   return (

@@ -6,8 +6,9 @@ import BackButton from "@/components/BackButton";
 import BottomBar from "@/components/BottomBar";
 import { PrimaryButton } from "@/components/Buttons";
 import { Icon } from "@/components/icons";
-import ImagePlaceholder from "@/components/ImagePlaceholder";
+import ServiceIconTile from "@/components/ServiceIconTile";
 import { useBooking } from "@/context/BookingContext";
+import { resolveImageUrl } from "@/lib/api";
 import { STORE } from "@/lib/constants";
 import { formatDateID } from "@/lib/utils/availability";
 import {
@@ -112,15 +113,7 @@ export default function BookingConfirmationPage() {
           <div className="flex flex-col gap-3.5">
             {services.map((service) => (
               <div key={service.service_id} className="flex items-center gap-3.5">
-                {service.image_url ? (
-                  <img src={service.image_url} alt={service.name} className="h-12 w-12 shrink-0 rounded-full object-cover border border-line" />
-                ) : (
-                  <ImagePlaceholder
-                    icon="scissors"
-                    className="h-12 w-12 shrink-0 rounded-full border border-line"
-                    iconClassName="h-5 w-5"
-                  />
-                )}
+                <ServiceIconTile name={service.name} variant="row" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-bold text-ink">
                     {service.name}
