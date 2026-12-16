@@ -2,15 +2,27 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 
-// Secret key matching the Go backend.
-const secretKey = new TextEncoder().encode(process.env.JWT_SECRET);
-
 export async function proxy(request: NextRequest) {
+  // Function to redirect to login (optionally clearing stale auth cookies)
+  const redirectToLogin = (clearCookies = false) => {
+    const res = NextResponse.redirect(new URL('/login', request.url));
+    if (clearCookies) {
+      res.cookies.delete('token');
+      res.cookies.delete('role');
+    }
+    return res;
+  };
+
+  // Secret key matching the Go backend.
+  const rawSecret = process.env.JWT_SECRET?.trim();
+  if (!rawSecret) {
+    console.error('JWT_SECRET is not configured in frontend environment');
+    return redirectToLogin(true);
+  }
+  const secretKey = new TextEncoder().encode(rawSecret);
+
   // 1. Ambil cookie token
   const token = request.cookies.get('token')?.value;
-
-  // Function to redirect to login
-  const redirectToLogin = () => NextResponse.redirect(new URL('/login', request.url));
 
   // Jika tidak ada token sama sekali, tolak
   if (!token) {
@@ -19,7 +31,9 @@ export async function proxy(request: NextRequest) {
 
   try {
     // 2. Verifikasi token JWT menggunakan jose (jalan di Edge Runtime)
-    const { payload } = await jwtVerify(token, secretKey);
+    const { payload } = await jwtVerify(token, secretKey, {
+      algorithms: ['HS256'],
+    });
     const role = (payload.role as string)?.toUpperCase();
 
     // 3. Cek Role Based Access Control
@@ -46,7 +60,7 @@ export async function proxy(request: NextRequest) {
   } catch (err) {
     // Jika token tidak valid, kadaluarsa, atau rusak
     console.error("JWT Verification failed:", err);
-    return redirectToLogin();
+    return redirectToLogin(true);
   }
 }
 

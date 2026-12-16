@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { Suspense, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
@@ -17,7 +17,7 @@ interface CustomerLookup {
   email: string;
 }
 
-export default function WalkinCheckoutPage() {
+function WalkinCheckoutContent() {
   const router = useRouter();
   const params = useSearchParams();
   const serviceIds = params.get("services")?.split(",") ?? [];
@@ -36,14 +36,18 @@ export default function WalkinCheckoutPage() {
   const [lookupError, setLookupError] = useState("");
 
   useEffect(() => {
-    api<{ data: { categories: { services: Service[] }[] } }>("/api/categories").then((r) => {
-      const all = (r.data.categories || []).flatMap((c) => c.services);
-      setServices(all);
-    });
-    api<{ data: { staff: { user_id: string; name: string }[] } }>("/api/staff").then((r) => {
-      const c = (r.data.staff || []).find((s) => s.user_id === capsterId);
-      if (c) setCapsterName(c.name);
-    });
+    api<{ data: { categories: { services: Service[] }[] } }>("/api/categories")
+      .then((r) => {
+        const all = (r.data.categories || []).flatMap((c) => c.services);
+        setServices(all);
+      })
+      .catch(() => {});
+    api<{ data: { staff: { user_id: string; name: string }[] } }>("/api/staff")
+      .then((r) => {
+        const c = (r.data.staff || []).find((s) => s.user_id === capsterId);
+        if (c) setCapsterName(c.name);
+      })
+      .catch(() => {});
   }, [capsterId]);
 
   const handlePhoneLookup = async (phone: string) => {
@@ -204,5 +208,13 @@ export default function WalkinCheckoutPage() {
         </button>
       </div>
     </div>
+  );
+}
+
+export default function WalkinCheckoutPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-gray-400">Memuat...</div>}>
+      <WalkinCheckoutContent />
+    </Suspense>
   );
 }

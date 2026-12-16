@@ -15,13 +15,14 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(
-    () => typeof window === "undefined" || getToken() !== null,
-  );
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = getToken();
-    if (!token) return;
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     api<{ data: User }>("/api/me")
       .then((payload) => setUser(unwrap(payload)))
       .catch(() => clearToken())

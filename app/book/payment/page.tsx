@@ -25,6 +25,17 @@ export default function PaymentMethodPage() {
   const [submitting, setSubmitting] = useState(false);
   const [counterDone, setCounterDone] = useState(false);
 
+  const parseErrorMessage = async (res: Response, fallback: string) => {
+    const text = await res.text();
+    if (!text) return fallback;
+    try {
+      const parsed = JSON.parse(text);
+      return parsed?.error || fallback;
+    } catch {
+      return fallback;
+    }
+  };
+
   const handleContinue = async () => {
     if (!selectedId || submitting) return;
     setSubmitting(true);
@@ -67,8 +78,8 @@ export default function PaymentMethodPage() {
         }
 
         if (!res.ok) {
-          const errorData = await res.json();
-          throw new Error(errorData.error || "Gagal membuat reservasi.");
+          const message = await parseErrorMessage(res, "Gagal membuat reservasi.");
+          throw new Error(message);
         }
 
         setCounterDone(true);
@@ -80,7 +91,10 @@ export default function PaymentMethodPage() {
     }
 
     const method = PAYMENT_METHODS.find((item) => item.id === selectedId);
-    if (!method) return;
+    if (!method) {
+      setSubmitting(false);
+      return;
+    }
 
     try {
       const res = await fetch(`${API_URL}/api/reservations`, {
@@ -109,17 +123,24 @@ export default function PaymentMethodPage() {
       }
 
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.error || "Gagal membuat reservasi. Jadwal mungkin telah diambil orang lain.");
+        const message = await parseErrorMessage(
+          res,
+          "Gagal membuat reservasi. Jadwal mungkin telah diambil orang lain.",
+        );
+        throw new Error(message);
       }
 
       const resData = await res.json();
+      const serverTimeOffsetMs = resData.data?.server_time
+        ? new Date(resData.data.server_time).getTime() - Date.now()
+        : 0;
 
       dispatch({
         type: "SET_RESERVATION",
         payload: {
           id: resData.data.reservation_id,
           expiresAt: resData.data.expires_at,
+          serverTimeOffsetMs,
         },
       });
 

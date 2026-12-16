@@ -8,6 +8,7 @@ import { PrimaryButton } from "@/components/Buttons";
 import { Icon } from "@/components/icons";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
 import { useBooking } from "@/context/BookingContext";
+import { resolveImageUrl } from "@/lib/api";
 import { STORE } from "@/lib/constants";
 import { formatDateID } from "@/lib/utils/availability";
 import {
@@ -113,7 +114,7 @@ export default function BookingConfirmationPage() {
             {services.map((service) => (
               <div key={service.service_id} className="flex items-center gap-3.5">
                 {service.image_url ? (
-                  <img src={service.image_url} alt={service.name} className="h-12 w-12 shrink-0 rounded-full object-cover border border-line" />
+                  <img src={resolveImageUrl(service.image_url)} alt={service.name} className="h-12 w-12 shrink-0 rounded-full object-cover border border-line" />
                 ) : (
                   <ImagePlaceholder
                     icon="scissors"

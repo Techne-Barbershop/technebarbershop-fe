@@ -7,7 +7,7 @@ import DateFilterModal from "@/components/admin/DateFilterModal";
 import ItemSalesView from "@/components/admin/ItemSalesView";
 import { api, unwrap } from "@/lib/api";
 import { useApiPath } from "@/lib/useApi";
-import type { Transaction, TransactionsResponse, ItemSalesResponse } from "@/lib/types/admin";
+import type { Transaction, TransactionsResponse } from "@/lib/types/admin";
 import { cn } from "@/lib/utils/cn";
 import { addMinutes, formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from "@/lib/utils/format";
 
@@ -72,6 +72,7 @@ export default function PenjualanPage() {
   const [showDateFilter, setShowDateFilter] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [detail, setDetail] = useState<Transaction | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [currentServicePage, setCurrentServicePage] = useState(1);
@@ -88,7 +89,7 @@ export default function PenjualanPage() {
   const transactions = data?.data.transactions ?? [];
   const transactionsSummary = data?.data.summary;
 
-  const { data: productSalesData } = useApiPath<{ data: { sales: ProductSale[], summary?: any } }>("/api/admin/product-sales", {
+  const { data: productSalesData, loading: productLoading, error: productError } = useApiPath<{ data: { sales: ProductSale[], summary?: any } }>("/api/admin/product-sales", {
     page: currentProductPage,
     page_size: ITEMS_PER_PAGE,
     ...(startDate ? { start_date: startDate } : {}),
@@ -103,23 +104,23 @@ export default function PenjualanPage() {
 
   const openDetail = async (transaction: Transaction) => {
     setSelectedTransaction(transaction);
+    setDetail(null);
+    setDetailLoading(true);
     try {
       const payload = await api<{ data: Transaction }>(`/api/admin/transactions/${transaction.transaction_id}`);
       setDetail(unwrap(payload));
     } catch {
       setDetail(transaction);
+    } finally {
+      setDetailLoading(false);
     }
   };
-
-  const { data: itemSalesData } = useApiPath<{ data: ItemSalesResponse }>("/api/admin/analytics/item-sales", {
-    ...(startDate ? { start_date: startDate } : {}),
-    ...(endDate ? { end_date: endDate } : {}),
-  });
 
   // Calculate from service transactions only for "Transaksi" and "Transaksi per Service" tabs
   const totalServiceTransactionsCount = transactionsSummary?.total_successful || 0;
   const totalServiceRevenue = transactionsSummary?.total_revenue || "0";
-  const totalPages = Math.ceil((transactionsSummary?.total_items || 0) / ITEMS_PER_PAGE);
+  const totalTransactionItems = transactionsSummary?.total_items || 0;
+  const totalPages = Math.ceil(totalTransactionItems / ITEMS_PER_PAGE);
 
   // Flatten transactions per service (only for the current paginated parent transactions)
   const paginatedFlattenedTransactions = useMemo(() => {
@@ -229,7 +230,7 @@ export default function PenjualanPage() {
                     <tbody className="divide-y divide-gray-100">
                       {transactions.length === 0 && (
                         <tr>
-                          <td colSpan={9} className="px-5 py-6 text-center text-sm text-gray-400">Belum ada transaksi.</td>
+                          <td colSpan={10} className="px-5 py-6 text-center text-sm text-gray-400">Belum ada transaksi.</td>
                         </tr>
                       )}
                       {transactions.map((trx) => (
@@ -275,7 +276,7 @@ export default function PenjualanPage() {
                   {totalPages > 1 && (
                     <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3">
                       <span className="text-sm text-gray-500">
-                        Menampilkan {((currentPage - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, transactions.length)} dari {transactions.length}
+                        Menampilkan {totalTransactionItems === 0 ? 0 : ((currentPage - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, totalTransactionItems)} dari {totalTransactionItems}
                       </span>
                       <div className="flex items-center gap-1">
                         {getPaginationArray(currentPage, totalPages).map((pageNumber, idx) => (
@@ -426,76 +427,82 @@ export default function PenjualanPage() {
                 </button>
               </div>
             </div>
-          <div className="overflow-x-auto pb-4">
-            <table className="w-full min-w-[1000px] text-sm">
-              <thead>
-                <tr className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-bold uppercase text-gray-500">
-                  <th className="px-5 py-3 whitespace-nowrap">ID</th>
-                  <th className="px-5 py-3 whitespace-nowrap">Waktu Transaksi</th>
-                  <th className="px-5 py-3 whitespace-nowrap">Produk</th>
-                  <th className="px-5 py-3 text-right whitespace-nowrap">Qty</th>
-                  <th className="px-5 py-3 text-right whitespace-nowrap">Total</th>
-                  <th className="px-5 py-3 whitespace-nowrap">Kasir</th>
-                  <th className="px-5 py-3 whitespace-nowrap">Metode</th>
-                  <th className="px-5 py-3 whitespace-nowrap">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {productSales.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="px-5 py-6 text-center text-sm text-gray-400">Belum ada penjualan produk.</td>
+            {productLoading && <p className="px-5 py-6 text-sm text-gray-400">Memuat data...</p>}
+            {productError && <p className="px-5 py-6 text-sm text-red-500">{productError}</p>}
+            {!productLoading && !productError && (
+            <>
+            <div className="overflow-x-auto pb-4">
+              <table className="w-full min-w-[1000px] text-sm">
+                <thead>
+                  <tr className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-bold uppercase text-gray-500">
+                    <th className="px-5 py-3 whitespace-nowrap">ID</th>
+                    <th className="px-5 py-3 whitespace-nowrap">Waktu Transaksi</th>
+                    <th className="px-5 py-3 whitespace-nowrap">Produk</th>
+                    <th className="px-5 py-3 text-right whitespace-nowrap">Qty</th>
+                    <th className="px-5 py-3 text-right whitespace-nowrap">Total</th>
+                    <th className="px-5 py-3 whitespace-nowrap">Kasir</th>
+                    <th className="px-5 py-3 whitespace-nowrap">Metode</th>
+                    <th className="px-5 py-3 whitespace-nowrap">Status</th>
                   </tr>
-                )}
-                {productSales.map((sale) => (
-                  <tr key={sale.id} className="transition hover:bg-gray-50/50">
-                    <td className="px-5 py-3 font-medium text-gray-600 whitespace-nowrap">{sale.id}</td>
-                    <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{formatDateTime(sale.sale_date)}</td>
-                    <td className="px-5 py-3 font-semibold text-black whitespace-nowrap">{sale.product_name}</td>
-                    <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{sale.quantity}</td>
-                    <td className="px-5 py-3 text-right font-bold text-black whitespace-nowrap">{formatRupiah(sale.total_price)}</td>
-                    <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{sale.cashier_name}</td>
-                    <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{sale.payment_method}</td>
-                    <td className="px-5 py-3 whitespace-nowrap">
-                      <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase", sale.payment_status === "SETTLEMENT" ? "bg-green-50 text-green-700" : "bg-yellow-50 text-yellow-700")}>
-                        {sale.payment_status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {totalProductPages > 1 && (
-            <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3">
-              <span className="text-sm text-gray-500">
-                Menampilkan halaman {currentProductPage} dari total {totalProductPages} halaman
-              </span>
-              <div className="flex items-center gap-1">
-                {getPaginationArray(currentProductPage, totalProductPages).map((pageNumber, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => typeof pageNumber === "number" && setCurrentProductPage(pageNumber)}
-                    disabled={typeof pageNumber !== "number"}
-                    className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition",
-                      currentProductPage === pageNumber
-                        ? "bg-black text-white"
-                        : typeof pageNumber === "number"
-                        ? "text-gray-500 hover:bg-gray-100"
-                        : "text-gray-400 cursor-default"
-                    )}
-                  >
-                    {pageNumber}
-                  </button>
-                ))}
-              </div>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {productSales.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="px-5 py-6 text-center text-sm text-gray-400">Belum ada penjualan produk.</td>
+                    </tr>
+                  )}
+                  {productSales.map((sale) => (
+                    <tr key={sale.id} className="transition hover:bg-gray-50/50">
+                      <td className="px-5 py-3 font-medium text-gray-600 whitespace-nowrap">{sale.id}</td>
+                      <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{formatDateTime(sale.sale_date)}</td>
+                      <td className="px-5 py-3 font-semibold text-black whitespace-nowrap">{sale.product_name}</td>
+                      <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{sale.quantity}</td>
+                      <td className="px-5 py-3 text-right font-bold text-black whitespace-nowrap">{formatRupiah(sale.total_price)}</td>
+                      <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{sale.cashier_name}</td>
+                      <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{sale.payment_method}</td>
+                      <td className="px-5 py-3 whitespace-nowrap">
+                        <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase", sale.payment_status === "SETTLEMENT" ? "bg-green-50 text-green-700" : "bg-yellow-50 text-yellow-700")}>
+                          {sale.payment_status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
+            {totalProductPages > 1 && (
+              <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3">
+                <span className="text-sm text-gray-500">
+                  Menampilkan halaman {currentProductPage} dari total {totalProductPages} halaman
+                </span>
+                <div className="flex items-center gap-1">
+                  {getPaginationArray(currentProductPage, totalProductPages).map((pageNumber, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => typeof pageNumber === "number" && setCurrentProductPage(pageNumber)}
+                      disabled={typeof pageNumber !== "number"}
+                      className={cn(
+                        "flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition",
+                        currentProductPage === pageNumber
+                          ? "bg-black text-white"
+                          : typeof pageNumber === "number"
+                          ? "text-gray-500 hover:bg-gray-100"
+                          : "text-gray-400 cursor-default"
+                      )}
+                    >
+                      {pageNumber}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            </>
+            )}
         </div>
         </>
       )}
 
-      <Modal isOpen={!!selectedTransaction} onClose={() => setSelectedTransaction(null)} title="Detail Transaksi">
+      <Modal isOpen={!!selectedTransaction} onClose={() => { setSelectedTransaction(null); setDetail(null); }} title="Detail Transaksi">
         {selectedTransaction && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
@@ -519,7 +526,9 @@ export default function PenjualanPage() {
             </div>
             <div className="flex flex-col gap-1 border-b border-gray-100 pb-3">
               <span className="text-xs font-bold uppercase text-gray-500">Detail Layanan</span>
-              {detail && detail.details.length > 0 ? (
+              {detailLoading ? (
+                <span className="text-sm text-gray-400">Memuat detail layanan...</span>
+              ) : detail && detail.details.length > 0 ? (
                 <div className="flex flex-col gap-1">
                   {detail.details.map((item) => (
                     <span key={item.service_id} className="font-semibold text-black">
@@ -550,7 +559,7 @@ export default function PenjualanPage() {
               <span className="text-lg font-bold text-black">{formatRupiah(selectedTransaction.total_price)}</span>
             </div>
             <div className="flex justify-end pt-2">
-              <button onClick={() => setSelectedTransaction(null)} className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white">Tutup</button>
+              <button onClick={() => { setSelectedTransaction(null); setDetail(null); }} className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white">Tutup</button>
             </div>
           </div>
         )}

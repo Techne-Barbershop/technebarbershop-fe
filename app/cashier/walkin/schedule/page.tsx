@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { Suspense, useState, useEffect, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { cn } from "@/lib/utils/cn";
-import { api } from "@/lib/api";
+import { api, resolveImageUrl } from "@/lib/api";
 import { formatDuration } from "@/lib/utils/format";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
 import {
@@ -18,7 +18,7 @@ import {
 
 interface Staff { user_id: string; name: string; role: string; image_url?: string }
 
-export default function WalkinSchedulePage() {
+function WalkinScheduleContent() {
   const router = useRouter();
   const params = useSearchParams();
   const serviceIds = params.get("services")?.split(",") ?? [];
@@ -56,19 +56,21 @@ export default function WalkinSchedulePage() {
 
   useEffect(() => {
     if (!capster || !date) return;
-    api<{ data: { slots: { time: string; available: boolean }[] } }>(`/api/availability/day?worker_id=${capster}&date=${date}`)
+    api<{ data: { slots: { time: string; available: boolean }[] } }>("/api/availability/day", {
+      query: {
+        worker_id: capster,
+        date,
+        ...(totalDuration > 0 ? { duration_minutes: totalDuration } : {}),
+      },
+    })
       .then((r) => { setSlots(r.data.slots || []); setSelectedTime(null); })
       .catch(() => { setSlots([]); setSelectedTime(null); });
-  }, [capster, date]);
+  }, [capster, date, totalDuration]);
 
   const slotsNeeded = Math.max(1, Math.ceil(totalDuration / 15));
   const selectedIndex = selectedTime ? slots.findIndex((s) => s.time === selectedTime) : -1;
 
-  const canStartAt = (i: number) => {
-    if (i + slotsNeeded > slots.length) return false;
-    for (let j = i; j < i + slotsNeeded; j++) if (!slots[j].available) return false;
-    return true;
-  };
+  const canStartAt = (i: number) => Boolean(slots[i]?.available);
 
   const getEndTime = () => {
     if (selectedIndex === -1) return null;
@@ -157,7 +159,7 @@ export default function WalkinSchedulePage() {
                     )}
                   >
                     {s.image_url ? (
-                      <img src={s.image_url} alt={s.name} className="aspect-[16/9] w-full object-cover" />
+                      <img src={resolveImageUrl(s.image_url)} alt={s.name} className="aspect-[16/9] w-full object-cover" />
                     ) : (
                       <ImagePlaceholder
                         icon="user"
@@ -369,5 +371,13 @@ export default function WalkinSchedulePage() {
         </button>
       </div>
     </div>
+  );
+}
+
+export default function WalkinSchedulePage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-gray-400">Memuat...</div>}>
+      <WalkinScheduleContent />
+    </Suspense>
   );
 }

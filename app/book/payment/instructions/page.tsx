@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import BackButton from "@/components/BackButton";
 import BottomBar from "@/components/BottomBar";
 import PaymentTimer from "@/components/PaymentTimer";
 import { PrimaryButton } from "@/components/Buttons";
@@ -19,8 +18,9 @@ export default function PaymentInstructionsPage() {
   const router = useRouter();
   const { state, reset, dispatch } = useBooking();
   const [status, setStatus] = useState<Status>("idle");
-  const [copied, setCopied] = useState(false);
   const [qrString, setQrString] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   const method = state.paymentMethod;
   const services = state.services;
@@ -28,11 +28,16 @@ export default function PaymentInstructionsPage() {
   const totalDuration = sumDurations(services);
   const isQris = method?.id === "qris";
 
+  const handleSettled = useCallback(() => {
+    setStatus("success");
+  }, []);
+
   useEffect(() => {
     if (!state.reservationId || !isQris) return;
 
     let isMounted = true;
     const fetchQR = async () => {
+      setQrError(null);
       try {
         const token = localStorage.getItem("customer_token");
         const res = await fetch(`${API_URL}/api/reservations/${state.reservationId}/payment/qris`, {
@@ -40,37 +45,61 @@ export default function PaymentInstructionsPage() {
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
-          }
+          },
         });
-        if (!res.ok) throw new Error("Failed to load QR");
+        if (!res.ok) {
+          const text = await res.text();
+          let errMsg = "Gagal memuat kode QRIS. Silakan coba lagi.";
+          if (text) {
+            try {
+              const parsed = JSON.parse(text);
+              if (parsed?.error) errMsg = parsed.error;
+            } catch {
+              // keep fallback message
+            }
+          }
+          throw new Error(errMsg);
+        }
         const data = await res.json();
         if (isMounted) setQrString(data.data.qr_string);
       } catch (err) {
-        console.error(err);
+        if (isMounted) {
+          setQrError(err instanceof Error ? err.message : "Gagal memuat kode QRIS.");
+        }
       }
     };
 
     fetchQR();
-    
-    // Polling interval
+
+    return () => {
+      isMounted = false;
+    };
+  }, [state.reservationId, isQris, retryCount]);
+
+  useEffect(() => {
+    if (!state.reservationId || !isQris || status === "success") return;
+
+    let isMounted = true;
     const interval = setInterval(async () => {
       try {
         const token = localStorage.getItem("customer_token");
         const res = await fetch(`${API_URL}/api/reservations/${state.reservationId}`, {
-          headers: { Authorization: `Bearer ${token}` }
+          headers: { Authorization: `Bearer ${token}` },
         });
+        if (!res.ok || !isMounted) return;
+
         const meData = await res.json();
-        
-        // Cek jika response sukses dan status berubah
-        if (meData?.data?.status) {
-          if (meData.data.status === "BOOKED" || meData.data.status === "COMPLETED") {
-            setStatus("success");
-          } else if (meData.data.status === "CANCELLED") {
-            clearInterval(interval);
-            alert("Waktu pembayaran telah habis atau reservasi telah dibatalkan.");
-            reset();
-            router.push("/");
-          }
+        const latestStatus = meData?.data?.status;
+        if (!latestStatus || !isMounted) return;
+
+        if (latestStatus === "BOOKED" || latestStatus === "COMPLETED") {
+          clearInterval(interval);
+          setStatus("success");
+        } else if (latestStatus === "CANCELLED") {
+          clearInterval(interval);
+          alert("Waktu pembayaran telah habis atau reservasi telah dibatalkan.");
+          reset();
+          router.push("/");
         }
       } catch (err) {
         console.error("Polling error", err);
@@ -81,18 +110,7 @@ export default function PaymentInstructionsPage() {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [state.reservationId, isQris]);
-
-  const handleCopy = async () => {
-    if (!method) return;
-    try {
-      await navigator.clipboard.writeText(method.detail.value);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch {
-      setCopied(false);
-    }
-  };
+  }, [state.reservationId, isQris, status, reset, router]);
 
   const [cancelling, setCancelling] = useState(false);
 
@@ -101,20 +119,47 @@ export default function PaymentInstructionsPage() {
       router.push("/");
       return;
     }
-    
+
     if (!confirm("Yakin ingin membatalkan reservasi ini?")) return;
-    
+
     setCancelling(true);
     try {
       const token = localStorage.getItem("customer_token");
-      await fetch(`${API_URL}/api/reservations/${state.reservationId}/cancel`, {
+      const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      const res = await fetch(`${API_URL}/api/reservations/${state.reservationId}/cancel`, {
         method: "PATCH",
-        headers: { Authorization: `Bearer ${token}` }
+        headers,
       });
+
+      if (!res.ok) {
+        // Verify if payment actually succeeded just before cancellation
+        const statusRes = await fetch(`${API_URL}/api/reservations/${state.reservationId}`, { headers });
+        if (statusRes.ok) {
+          const statusData = await statusRes.json();
+          const latestStatus = statusData?.data?.status;
+          if (latestStatus === "BOOKED" || latestStatus === "COMPLETED") {
+            setStatus("success");
+            setCancelling(false);
+            return;
+          }
+        }
+        const text = await res.text();
+        let errMsg = "Gagal membatalkan reservasi.";
+        if (text) {
+          try {
+            const parsed = JSON.parse(text);
+            if (parsed?.error) errMsg = parsed.error;
+          } catch {
+            // keep fallback
+          }
+        }
+        throw new Error(errMsg);
+      }
+
       dispatch({ type: "RESET" });
       router.push("/");
     } catch (e) {
-      alert("Gagal membatalkan");
+      alert(e instanceof Error ? e.message : "Gagal membatalkan reservasi.");
       setCancelling(false);
     }
   };
@@ -141,7 +186,7 @@ export default function PaymentInstructionsPage() {
     <div>
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-[22px] font-bold text-ink">Payment</h1>
-        <PaymentTimer />
+        <PaymentTimer disabled={status === "success"} onSettled={handleSettled} />
       </div>
 
       <div className="mt-1">
@@ -164,39 +209,29 @@ export default function PaymentInstructionsPage() {
             </div>
           </div>
 
-          {isQris ? (
-            <div className="mt-5 flex flex-col items-center">
-              <div className="rounded-2xl border-2 border-ink p-3 bg-white flex items-center justify-center h-52 w-52">
-                {qrString ? (
-                  <QRCodeSVG value={qrString} size={180} />
-                ) : (
-                  <span className="text-graphite text-xs animate-pulse">Memuat QR...</span>
-                )}
-              </div>
-              <p className="mt-3 text-[11.5px] text-graphite">
-                {method.detail.value}
-              </p>
-            </div>
-          ) : (
-            <div className="mt-5 flex items-center justify-between rounded-2xl border border-line bg-mist px-4 py-3.5">
-              <div>
-                <div className="text-[11px] font-semibold text-graphite uppercase tracking-wide">
-                  {method.detail.label}
+          <div className="mt-5 flex flex-col items-center">
+            <div className="rounded-2xl border-2 border-ink p-3 bg-white flex items-center justify-center h-52 w-52">
+              {qrString ? (
+                <QRCodeSVG value={qrString} size={180} />
+              ) : qrError ? (
+                <div className="flex flex-col items-center gap-2 px-2 text-center">
+                  <span className="text-xs font-medium text-red-600">{qrError}</span>
+                  <button
+                    type="button"
+                    onClick={() => setRetryCount((c) => c + 1)}
+                    className="rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-paper transition active:scale-95"
+                  >
+                    Coba Lagi
+                  </button>
                 </div>
-                <div className="mt-0.5 font-mono text-[15px] font-bold text-ink">
-                  {method.detail.value}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopy}
-                aria-label="Copy payment number"
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-ink text-ink transition active:scale-90"
-              >
-                <Icon name={copied ? "check" : "copy"} className="h-4 w-4" />
-              </button>
+              ) : (
+                <span className="text-graphite text-xs animate-pulse">Memuat QR...</span>
+              )}
             </div>
-          )}
+            <p className="mt-3 text-[11.5px] text-graphite">
+              {method.detail.value}
+            </p>
+          </div>
         </div>
 
         <div className="rounded-3xl border border-line bg-paper p-5">

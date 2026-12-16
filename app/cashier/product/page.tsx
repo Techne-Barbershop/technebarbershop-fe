@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "@/components/icons";
 import { cn } from "@/lib/utils/cn";
-import { api } from "@/lib/api";
+import { api, resolveImageUrl } from "@/lib/api";
 import { formatPrice } from "@/lib/utils/format";
 
 interface Product { product_id: string; name: string; current_stock: number; price: string; image_url: string }
@@ -57,7 +57,7 @@ export default function ProductPickPage() {
               <div key={p.product_id} className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white px-4 py-4">
                 <div className="h-10 w-10 shrink-0 rounded-lg bg-gray-100 flex items-center justify-center overflow-hidden">
                   {p.image_url ? (
-                    <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                    <img src={resolveImageUrl(p.image_url)} alt={p.name} className="h-full w-full object-cover" />
                   ) : (
                     <Icon name="tag" className="h-5 w-5 text-gray-400" />
                   )}

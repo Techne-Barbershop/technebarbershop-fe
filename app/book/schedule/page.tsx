@@ -7,7 +7,7 @@ import BottomBar from "@/components/BottomBar";
 import { PrimaryButton, SecondaryButton } from "@/components/Buttons";
 import { Icon } from "@/components/icons";
 import { useBooking } from "@/context/BookingContext";
-import { API_URL } from "@/lib/api";
+import { api } from "@/lib/api";
 import {
   formatDateID,
   getMonthMatrix,
@@ -40,27 +40,36 @@ export default function SchedulePage() {
   const [availableDates, setAvailableDates] = useState<string[]>([]);
 
   const [slots, setSlots] = useState<{ time: string; available: boolean }[]>([]);
+  const [slotRefreshKey, setSlotRefreshKey] = useState(0);
   const [checking, setChecking] = useState(false);
+
+  const totalDuration = sumDurations(services);
 
   useEffect(() => {
     if (!artist) return;
-    fetch(`${API_URL}/api/availability/month?worker_id=${artist.id}&year=${year}&month=${month + 1}`)
-      .then((res) => res.json())
+    api<{ data?: { available_dates?: string[] } }>("/api/availability/month", {
+      query: { worker_id: artist.id, year, month: month + 1 },
+    })
       .then((data) => {
         setAvailableDates(data.data?.available_dates || []);
       })
       .catch((err) => console.error(err));
-  }, [artist, year, month]);
+  }, [artist, year, month, slotRefreshKey]);
 
   useEffect(() => {
     if (!artist || !selectedDate) return;
-    fetch(`${API_URL}/api/availability/day?worker_id=${artist.id}&date=${selectedDate}`)
-      .then((res) => res.json())
+    api<{ data?: { slots?: { time: string; available: boolean }[] } }>("/api/availability/day", {
+      query: {
+        worker_id: artist.id,
+        date: selectedDate,
+        ...(totalDuration > 0 ? { duration_minutes: totalDuration } : {}),
+      },
+    })
       .then((data) => {
         setSlots(data.data?.slots || []);
       })
       .catch((err) => console.error(err));
-  }, [artist, selectedDate]);
+  }, [artist, selectedDate, totalDuration, slotRefreshKey]);
 
   if (!artist) {
     return (
@@ -88,7 +97,6 @@ export default function SchedulePage() {
     );
   }
 
-  const totalDuration = sumDurations(services);
   const slotsNeeded = Math.max(1, Math.ceil(totalDuration / 15));
 
   const changeMonth = (delta: number) => {
@@ -106,13 +114,7 @@ export default function SchedulePage() {
 
   // slots are now fetched via useEffect
 
-  const canStartAt = (index: number) => {
-    if (index + slotsNeeded > slots.length) return false;
-    for (let i = index; i < index + slotsNeeded; i += 1) {
-      if (!slots[i].available) return false;
-    }
-    return true;
-  };
+  const canStartAt = (index: number) => Boolean(slots[index]?.available);
 
   const selectedIndex = selectedTime
     ? slots.findIndex((slot) => slot.time === selectedTime)
@@ -128,27 +130,21 @@ export default function SchedulePage() {
     setChecking(true);
 
     try {
-      const res = await fetch(`${API_URL}/api/reservations/check-slot`, {
+      const data = await api<{ data?: { available?: boolean } }>("/api/reservations/check-slot", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           capster_id: artist.id,
           service_ids: services.map((service) => service.service_id),
           booking_date: selectedDate,
           start_time: selectedTime,
-        }),
+        },
       });
-
-      if (!res.ok) {
-        throw new Error("Failed to check slot");
-      }
-
-      const data = await res.json();
       if (!data.data?.available) {
         alert("Maaf, jadwal ini baru saja diambil oleh pelanggan lain. Silakan pilih waktu lain.");
         setChecking(false);
-        // Refresh slot data
-        window.location.reload();
+        setSelectedTime(null);
+        // Refetch slots in place without losing selected services/artist
+        setSlotRefreshKey((k) => k + 1);
         return;
       }
 

@@ -4,14 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import CheckoutCart from "@/components/CheckoutCart";
-import { SecondaryButton } from "@/components/Buttons";
+import { PrimaryButton, SecondaryButton } from "@/components/Buttons";
 import { Icon } from "@/components/icons";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
 import { useBooking } from "@/context/BookingContext";
 import { formatDuration, formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import type { Category, Service } from "@/lib/types/admin";
-import { api, unwrap } from "@/lib/api";
+import { api, resolveImageUrl } from "@/lib/api";
 
 export default function ServiceSelectionPage() {
   const router = useRouter();
@@ -41,9 +41,20 @@ export default function ServiceSelectionPage() {
   }, []);
 
   useEffect(() => {
-    document.body.style.overflow = selected ? "hidden" : "";
+    if (!selected) {
+      document.body.style.overflow = "";
+      return;
+    }
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelected(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
     };
   }, [selected]);
 
@@ -96,7 +107,7 @@ export default function ServiceSelectionPage() {
         {categories.map((category) => (
           <section key={category.category_id} className="mt-7 first:mt-0">
             {category.image_url ? (
-              <img src={category.image_url} alt={category.name} className="aspect-[16/6] w-full rounded-2xl object-cover border border-line" />
+              <img src={resolveImageUrl(category.image_url)} alt={category.name} className="aspect-[16/6] w-full rounded-2xl object-cover border border-line" />
             ) : (
               <ImagePlaceholder
                 icon="scissors"
@@ -109,7 +120,7 @@ export default function ServiceSelectionPage() {
               {category.name}
             </h2>
             <div className="divide-y divide-fog">
-              {category.services.map((service) => {
+              {(category.services ?? []).map((service) => {
                 const picked = isSelected(service);
                 return (
                   <div
@@ -117,7 +128,7 @@ export default function ServiceSelectionPage() {
                     className="flex items-center gap-3 py-3.5"
                   >
                     {service.image_url ? (
-                      <img src={service.image_url} alt={service.name} className="h-12 w-12 shrink-0 rounded-xl object-cover border border-line" />
+                      <img src={resolveImageUrl(service.image_url)} alt={service.name} className="h-12 w-12 shrink-0 rounded-xl object-cover border border-line" />
                     ) : (
                       <ImagePlaceholder
                         icon="scissors"
@@ -173,12 +184,17 @@ export default function ServiceSelectionPage() {
             className="animate-fade-in absolute inset-0 bg-black/50"
             onClick={() => setSelected(null)}
           />
-          <div className="animate-sheet-up relative flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-3xl bg-paper">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={selected.name}
+            className="animate-sheet-up relative flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-3xl bg-paper"
+          >
             <div className="no-scrollbar overflow-y-auto px-5 pt-3 pb-40">
               <div className="mx-auto h-1.5 w-10 rounded-full bg-line" />
 
               {selected.image_url ? (
-                <img src={selected.image_url} alt={selected.name} className="mt-3 aspect-square w-full rounded-2xl object-cover border border-line" />
+                <img src={resolveImageUrl(selected.image_url)} alt={selected.name} className="mt-3 aspect-square w-full rounded-2xl object-cover border border-line" />
               ) : (
                 <ImagePlaceholder
                   icon="scissors"
@@ -208,18 +224,27 @@ export default function ServiceSelectionPage() {
             <div className="absolute inset-x-0 bottom-0 rounded-b-3xl bg-paper px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,0.08)]">
               <div className="flex flex-col gap-2.5">
                 {isSelected(selected) ? (
-                  <>
-                    <SecondaryButton onClick={() => setSelected(null)}>
-                      Close
-                    </SecondaryButton>
-                  </>
+                  <SecondaryButton
+                    onClick={() => {
+                      toggleService(selected);
+                      setSelected(null);
+                    }}
+                  >
+                    Hapus dari Pilihan
+                  </SecondaryButton>
                 ) : (
-                  <>
-                    <SecondaryButton onClick={() => setSelected(null)}>
-                      Close
-                    </SecondaryButton>
-                  </>
+                  <PrimaryButton
+                    onClick={() => {
+                      toggleService(selected);
+                      setSelected(null);
+                    }}
+                  >
+                    Pilih Layanan
+                  </PrimaryButton>
                 )}
+                <SecondaryButton onClick={() => setSelected(null)}>
+                  Close
+                </SecondaryButton>
               </div>
             </div>
           </div>

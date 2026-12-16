@@ -1,4 +1,5 @@
-import type { TimeSlot } from "@/lib/types";
+import type { TimeSlot } from "../types";
+import { todayJakartaISO } from "./format.ts";
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 const MONTHS_SHORT = [
@@ -58,11 +59,16 @@ export function toISODate(date: Date): string {
 }
 
 export function todayISO(): string {
-  return toISODate(new Date());
+  return todayJakartaISO();
 }
 
 export function formatDateID(iso: string): string {
-  const date = new Date(`${iso}T00:00:00`);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (m) {
+    return `${m[3]}-${m[2]}-${m[1]}`;
+  }
+  const date = new Date(`${iso}T00:00:00+07:00`);
+  if (Number.isNaN(date.getTime())) return iso;
   const dd = String(date.getDate()).padStart(2, "0");
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   const yyyy = date.getFullYear();

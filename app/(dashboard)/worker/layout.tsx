@@ -12,13 +12,15 @@ export default function WorkerLayout({
   const { user, loading } = useAuth();
   const router = useRouter();
 
+  const isAllowed = user?.role?.toUpperCase() === "CAPSTER";
+
   useEffect(() => {
-    if (!loading && (!user || user.role !== "CAPSTER")) {
+    if (!loading && (!user || !isAllowed)) {
       router.replace("/login");
     }
-  }, [loading, user, router]);
+  }, [loading, user, isAllowed, router]);
 
-  if (loading || !user || user.role !== "CAPSTER") {
+  if (loading || !user || !isAllowed) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-paper">
         <p className="text-sm text-graphite">Memuat...</p>
