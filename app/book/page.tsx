@@ -7,6 +7,7 @@ import CheckoutCart from "@/components/CheckoutCart";
 import { PrimaryButton, SecondaryButton } from "@/components/Buttons";
 import { Icon } from "@/components/icons";
 import ImagePlaceholder from "@/components/ImagePlaceholder";
+import ServiceIconTile from "@/components/ServiceIconTile";
 import { useBooking } from "@/context/BookingContext";
 import { formatDuration, formatPrice } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
@@ -127,15 +128,7 @@ export default function ServiceSelectionPage() {
                     key={service.service_id}
                     className="flex items-center gap-3 py-3.5"
                   >
-                    {service.image_url ? (
-                      <img src={resolveImageUrl(service.image_url)} alt={service.name} className="h-12 w-12 shrink-0 rounded-xl object-cover border border-line" />
-                    ) : (
-                      <ImagePlaceholder
-                        icon="scissors"
-                        className="h-12 w-12 shrink-0 rounded-xl border border-line"
-                        iconClassName="h-5 w-5"
-                      />
-                    )}
+                    <ServiceIconTile name={service.name} categoryName={category.name} variant="row" />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[15px] font-bold text-ink">
                         {service.name}
@@ -193,15 +186,12 @@ export default function ServiceSelectionPage() {
             <div className="no-scrollbar overflow-y-auto px-5 pt-3 pb-40">
               <div className="mx-auto h-1.5 w-10 rounded-full bg-line" />
 
-              {selected.image_url ? (
-                <img src={resolveImageUrl(selected.image_url)} alt={selected.name} className="mt-3 aspect-square w-full rounded-2xl object-cover border border-line" />
-              ) : (
-                <ImagePlaceholder
-                  icon="scissors"
-                  label={selected.name}
-                  className="mt-3 aspect-square w-full rounded-2xl border border-line"
-                />
-              )}
+              <ServiceIconTile
+                name={selected.name}
+                categoryName={getCategory(selected.category_id)?.name}
+                variant="detail"
+                className="mt-3"
+              />
 
               <h2 className="mt-4 text-[22px] font-bold text-ink">
                 {selected.name}
