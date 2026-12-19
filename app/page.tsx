@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Icon } from "@/components/icons";
-import ImagePlaceholder from "@/components/ImagePlaceholder";
-import Logo from "@/components/Logo";
 import { useBooking } from "@/context/BookingContext";
 import { API_URL } from "@/lib/api";
 
@@ -62,31 +61,35 @@ export default function LandingPage() {
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-ink">
-      <ImagePlaceholder
-        icon="user"
-        label="Hero Image"
-        className="absolute inset-0 h-full w-full opacity-80"
-        iconClassName="h-14 w-14 text-neutral-500"
+      <Image
+        src="/brand/homepage.jpg"
+        alt="Suasana di dalam barbershop"
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover opacity-80"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/25" />
 
       <div className="absolute inset-x-0 top-0 z-10">
         <div className="mx-auto flex w-full max-w-md items-center justify-between px-5 pt-4">
-          <Logo light />
+          <div className="flex items-center gap-2.5">
+            <Image src="/brand/logo-white-icon.png" alt="" width={36} height={36} className="h-9 w-auto" />
+            <Image src="/brand/logo-white-wordmark.png" alt="Barber Anak UI" width={140} height={36} className="h-8 w-auto" />
+          </div>
 
         </div>
       </div>
 
       <div className="absolute inset-x-0 bottom-0 z-10">
         <div className="mx-auto w-full max-w-md px-5 pb-6">
-          <p className="text-sm font-normal text-paper/90">Welcome to</p>
           <h1 className="mt-1.5 text-[44px] leading-[0.95] font-black tracking-tight text-paper uppercase">
-            Techné a
-            <br />
-            Barbershop
+            <span className="block text-[15px] font-medium tracking-[0.3em]">Welcome To</span>
+            BARBER ANAK UI
           </h1>
           <p className="mt-3 max-w-[260px] text-[13px] leading-relaxed text-paper/80">
-            Crafted Cuts, Modern Style — Where Precision Meets Personality.
+            Where you can Trust and Serene.
+            <br />#YourReliableOne
           </p>
 
           <div className="mt-8 flex flex-col gap-3">
