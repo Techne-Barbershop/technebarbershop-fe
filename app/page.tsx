@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Icon } from "@/components/icons";
+import Logo from "@/components/Logo";
 import { useBooking } from "@/context/BookingContext";
 import { API_URL } from "@/lib/api";
 
@@ -73,10 +74,7 @@ export default function LandingPage() {
 
       <div className="absolute inset-x-0 top-0 z-10">
         <div className="mx-auto flex w-full max-w-md items-center justify-between px-5 pt-4">
-          <div className="flex items-center gap-2.5">
-            <Image src="/brand/logo-white-icon.png" alt="" width={36} height={36} className="h-9 w-auto" />
-            <Image src="/brand/logo-white-wordmark.png" alt="Barber Anak UI" width={140} height={36} className="h-8 w-auto" />
-          </div>
+          <Logo light />
 
         </div>
       </div>

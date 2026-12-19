@@ -1,6 +1,10 @@
+import Image from "next/image";
 import { cn } from "@/lib/utils/cn";
-import { Icon } from "@/components/icons";
 
+// Single source of truth for the Techné brand mark across the customer app.
+// - default : black full lockup (icon + wordmark)
+// - light   : white icon + white wordmark (for dark backgrounds)
+// - compact : icon only
 export default function Logo({
   light = false,
   compact = false,
@@ -10,36 +14,47 @@ export default function Logo({
   compact?: boolean;
   className?: string;
 }) {
-  return (
-    <div className={cn("flex items-center gap-2", className)}>
-      <div
-        className={cn(
-          "flex h-8 w-8 items-center justify-center rounded-md",
-          light ? "bg-paper text-ink" : "bg-ink text-paper",
-        )}
-      >
-        <Icon name="scissors" className="h-4.5 w-4.5" />
+  if (compact) {
+    return (
+      <Image
+        src={light ? "/brand/logo-white-icon.png" : "/brand/logo-dark-icon.png"}
+        alt="Techné a Barbershop"
+        width={1089}
+        height={1380}
+        className={cn("h-9 w-auto", className)}
+      />
+    );
+  }
+
+  if (light) {
+    return (
+      <div className={cn("flex items-center gap-2.5", className)}>
+        <Image
+          src="/brand/logo-white-icon.png"
+          alt=""
+          width={1089}
+          height={1379}
+          className="h-9 w-auto"
+        />
+        <Image
+          src="/brand/logo-white-wordmark.png"
+          alt="Techné a Barbershop"
+          width={1762}
+          height={790}
+          className="h-7 w-auto"
+        />
       </div>
-      {!compact ? (
-        <div className="leading-none">
-          <div
-            className={cn(
-              "text-sm font-extrabold uppercase tracking-wide",
-              light ? "text-paper" : "text-ink",
-            )}
-          >
-            Techné a
-          </div>
-          <div
-            className={cn(
-              "text-[9px] font-medium uppercase tracking-[0.35em]",
-              light ? "text-paper/80" : "text-graphite",
-            )}
-          >
-            Barbershop
-          </div>
-        </div>
-      ) : null}
-    </div>
+    );
+  }
+
+  return (
+    <Image
+      src="/brand/logo-dark-full.png"
+      alt="Techné a Barbershop"
+      width={3006}
+      height={1380}
+      priority
+      className={cn("h-9 w-auto", className)}
+    />
   );
 }
