@@ -20,6 +20,7 @@ export default function ProductPickPage() {
   const [editingStock, setEditingStock] = useState<string | null>(null);
   const [stockValue, setStockValue] = useState<number | null>(null);
   const [savingStock, setSavingStock] = useState(false);
+  const [stockError, setStockError] = useState<string | null>(null);
 
   const loadProducts = () =>
     api<{ data: { products: Product[] } }>("/api/cashier/products")
@@ -34,15 +35,21 @@ export default function ProductPickPage() {
   const saveStock = async (productId: string) => {
     if (stockValue === null) return;
     setSavingStock(true);
+    setStockError(null);
     try {
       await api(`/api/admin/products/${productId}/stock`, {
         method: "PATCH",
         body: { current_stock: stockValue },
       });
+      setQty((prev) => {
+        const currentQty = prev[productId] ?? 0;
+        if (currentQty <= stockValue) return prev;
+        return { ...prev, [productId]: stockValue };
+      });
       await loadProducts();
       setEditingStock(null);
-    } catch {
-      // keep the editor open so the cashier can retry
+    } catch (err) {
+      setStockError(err instanceof Error ? err.message : "Gagal memperbarui stok produk");
     } finally {
       setSavingStock(false);
     }
@@ -91,19 +98,25 @@ export default function ProductPickPage() {
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-black truncate">{p.name}</div>
                   {editingStock === p.product_id ? (
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-gray-500">Stok:</span>
-                      <NumberInput value={stockValue} onChange={setStockValue} min={0} className="w-20 rounded-lg border border-gray-300 px-2 py-1 text-xs text-black outline-none focus:border-black" />
-                      <button onClick={() => saveStock(p.product_id)} disabled={savingStock || stockValue === null} className="rounded-lg bg-black px-2 py-1 text-xs font-semibold text-white disabled:opacity-40">
-                        {savingStock ? "..." : "Simpan"}
-                      </button>
-                      <button onClick={() => setEditingStock(null)} className="rounded-lg border border-gray-200 px-2 py-1 text-xs text-gray-600">
-                        Batal
-                      </button>
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-gray-500">Stok:</span>
+                        <NumberInput value={stockValue} onChange={setStockValue} min={0} className="w-20 rounded-lg border border-gray-300 px-2 py-1 text-xs text-black outline-none focus:border-black" />
+                        <button type="button" onClick={() => saveStock(p.product_id)} disabled={savingStock || stockValue === null} className="rounded-lg bg-black px-2 py-1 text-xs font-semibold text-white disabled:opacity-40">
+                          {savingStock ? "..." : "Simpan"}
+                        </button>
+                        <button type="button" onClick={() => { setEditingStock(null); setStockError(null); }} className="rounded-lg border border-gray-200 px-2 py-1 text-xs text-gray-600">
+                          Batal
+                        </button>
+                      </div>
+                      {stockError && (
+                        <p role="alert" className="text-xs font-medium text-red-600">{stockError}</p>
+                      )}
                     </div>
                   ) : (
                     <button
-                      onClick={() => { setEditingStock(p.product_id); setStockValue(p.current_stock); }}
+                      type="button"
+                      onClick={() => { setEditingStock(p.product_id); setStockValue(p.current_stock); setStockError(null); }}
                       className="text-xs text-gray-500 underline decoration-dotted underline-offset-2 hover:text-black"
                       title="Ubah stok"
                     >
@@ -112,11 +125,11 @@ export default function ProductPickPage() {
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button onClick={() => setQty((prev) => ({ ...prev, [p.product_id]: Math.max(0, (prev[p.product_id] ?? 0) - 1) }))} className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 active:scale-95">
+                  <button type="button" onClick={() => setQty((prev) => ({ ...prev, [p.product_id]: Math.max(0, (prev[p.product_id] ?? 0) - 1) }))} className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 active:scale-95">
                     <div className="h-4 w-4 justify-center items-center mb-1"> - </div>
                   </button>
                   <span className="w-8 text-center text-sm font-bold text-black">{qty[p.product_id] ?? 0}</span>
-                  <button onClick={() => setQty((prev) => ({ ...prev, [p.product_id]: Math.min(p.current_stock, (prev[p.product_id] ?? 0) + 1) }))} className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 active:scale-95">
+                  <button type="button" onClick={() => setQty((prev) => ({ ...prev, [p.product_id]: Math.min(p.current_stock, (prev[p.product_id] ?? 0) + 1) }))} className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 active:scale-95">
                     <Icon name="plus" className="h-4 w-4" />
                   </button>
                 </div>

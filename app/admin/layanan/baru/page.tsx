@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import BackButton from "@/components/BackButton";
+import ImageUpload from "@/components/admin/ImageUpload";
 import NumberInput from "@/components/ui/NumberInput";
 import { api } from "@/lib/api";
 import { useApiPath } from "@/lib/useApi";
@@ -23,6 +24,7 @@ export default function LayananBaruPage() {
     duration_minutes: 45,
     price: "",
     description: "",
+    image_url: "",
   });
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -44,7 +46,7 @@ export default function LayananBaruPage() {
           duration_minutes: Number(form.duration_minutes),
           price: form.price,
           description: form.description,
-          image_url: "",
+          image_url: form.image_url,
         },
       });
       router.push("/admin/layanan");
@@ -65,6 +67,14 @@ export default function LayananBaruPage() {
       <form onSubmit={handleSubmit}>
         <div className="rounded-lg border border-gray-200 bg-white">
           <div className="p-5 md:p-8">
+            <div className="mb-5">
+              <ImageUpload
+                value={form.image_url}
+                onChange={(url) => setForm({ ...form, image_url: url })}
+                aspectRatio={1}
+                label="Gambar Layanan"
+              />
+            </div>
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="name" className="text-sm font-semibold text-black">
@@ -121,7 +131,8 @@ export default function LayananBaruPage() {
                 </label>
                 <NumberInput
                   id="price"
-                  min={0}
+                  min={1}
+                  required
                   allowDecimal
                   value={form.price}
                   onChange={(v) => setForm({ ...form, price: v === null ? "" : String(v) })}
@@ -136,6 +147,7 @@ export default function LayananBaruPage() {
                 <textarea
                   id="description"
                   rows={4}
+                  required
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   placeholder="Deskripsi singkat layanan..."

@@ -128,7 +128,15 @@ export default function ServiceSelectionPage() {
                     key={service.service_id}
                     className="flex items-center gap-3 py-3.5"
                   >
-                    <ServiceIconTile name={service.name} categoryName={category.name} variant="row" />
+                    {service.image_url ? (
+                      <img
+                        src={resolveImageUrl(service.image_url)}
+                        alt={service.name}
+                        className="h-12 w-12 shrink-0 rounded-xl border border-line object-cover"
+                      />
+                    ) : (
+                      <ServiceIconTile name={service.name} categoryName={category.name} variant="row" />
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[15px] font-bold text-ink">
                         {service.name}
@@ -186,12 +194,20 @@ export default function ServiceSelectionPage() {
             <div className="no-scrollbar overflow-y-auto px-5 pt-3 pb-40">
               <div className="mx-auto h-1.5 w-10 rounded-full bg-line" />
 
-              <ServiceIconTile
-                name={selected.name}
-                categoryName={getCategory(selected.category_id)?.name}
-                variant="detail"
-                className="mt-3"
-              />
+              {selected.image_url ? (
+                <img
+                  src={resolveImageUrl(selected.image_url)}
+                  alt={selected.name}
+                  className="mt-3 aspect-square max-h-56 w-full rounded-2xl border border-line object-cover"
+                />
+              ) : (
+                <ServiceIconTile
+                  name={selected.name}
+                  categoryName={getCategory(selected.category_id)?.name}
+                  variant="detail"
+                  className="mt-3"
+                />
+              )}
 
               <h2 className="mt-4 text-[22px] font-bold text-ink">
                 {selected.name}

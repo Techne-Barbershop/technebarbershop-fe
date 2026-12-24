@@ -17,11 +17,14 @@ function formatRupiah(value: string): string {
 
 export default function InventoriListView({ mode }: { mode: "admin" | "cashier" }) {
   const canEdit = mode === "admin";
+  const canEditStockOnly = mode === "cashier";
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [isEditStockMode, setIsEditStockMode] = useState(false);
   const [isCreateMode, setIsCreateMode] = useState(false);
   const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState({ name: "", price: "", current_stock: 0, image_url: "" });
+  const [stockOnlyValue, setStockOnlyValue] = useState<number | null>(0);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
@@ -42,6 +45,7 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
   const openDetail = (product: Product) => {
     setSelectedProduct(product);
     setIsEditMode(false);
+    setIsEditStockMode(false);
     setIsCreateMode(false);
     setOpenDropdownId(null);
   };
@@ -51,6 +55,7 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
     setEditForm({ name: "", price: "", current_stock: 0, image_url: "" });
     setIsCreateMode(true);
     setIsEditMode(false);
+    setIsEditStockMode(false);
     setOpenDropdownId(null);
     setFormError("");
   };
@@ -59,9 +64,39 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
     setSelectedProduct(product);
     setEditForm({ name: product.name, price: product.price, current_stock: product.current_stock, image_url: product.image_url || "" });
     setIsEditMode(true);
+    setIsEditStockMode(false);
     setIsCreateMode(false);
     setOpenDropdownId(null);
     setFormError("");
+  };
+
+  const openEditStock = (product: Product) => {
+    setSelectedProduct(product);
+    setStockOnlyValue(product.current_stock);
+    setIsEditStockMode(true);
+    setIsEditMode(false);
+    setIsCreateMode(false);
+    setOpenDropdownId(null);
+    setFormError("");
+  };
+
+  const handleSaveStockOnly = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProduct || stockOnlyValue === null) return;
+    setSaving(true);
+    setFormError("");
+    try {
+      await api(`/api/admin/products/${selectedProduct.product_id}/stock`, {
+        method: "PATCH",
+        body: { current_stock: Number(stockOnlyValue) },
+      });
+      closeModal();
+      refetch();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Gagal memperbarui stok produk");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
@@ -113,7 +148,9 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
   const closeModal = () => {
     setSelectedProduct(null);
     setIsEditMode(false);
+    setIsEditStockMode(false);
     setIsCreateMode(false);
+    setFormError("");
   };
 
   return (
@@ -192,6 +229,15 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
                             <Icon name="info" className="h-4 w-4" />
                             Lihat Detail
                           </button>
+                          {canEditStockOnly && (
+                            <button
+                              onClick={() => openEditStock(item)}
+                              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:text-black"
+                            >
+                              <Icon name="edit" className="h-4 w-4" />
+                              Edit Stok
+                            </button>
+                          )}
                           {canEdit && (
                             <>
                               <button
@@ -221,10 +267,10 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
         )}
       </div>
 
-      <Modal isOpen={!!selectedProduct || isCreateMode} onClose={closeModal} title={isCreateMode ? "Tambah Produk" : (isEditMode ? "Edit Produk" : "Detail Produk")}>
+      <Modal isOpen={!!selectedProduct || isCreateMode} onClose={closeModal} title={isCreateMode ? "Tambah Produk" : isEditMode ? "Edit Produk" : isEditStockMode ? "Edit Stok Produk" : "Detail Produk"}>
         {(selectedProduct || isCreateMode) && (
           <div className="space-y-4">
-            {!isEditMode && !isCreateMode && (
+            {!isEditMode && !isEditStockMode && !isCreateMode && (
               <div className="flex h-48 w-48 mx-auto items-center justify-center overflow-hidden rounded-xl bg-gray-100 border border-gray-200">
                 {selectedProduct?.image_url ? (
                   <img src={resolveImageUrl(selectedProduct.image_url)} alt={selectedProduct.name} className="h-full w-full object-contain" />
@@ -237,7 +283,27 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
               </div>
             )}
 
-            {isEditMode || isCreateMode ? (
+            {isEditStockMode && selectedProduct ? (
+              <form onSubmit={handleSaveStockOnly} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="stock-product-name" className="text-sm font-semibold text-black">Produk</label>
+                  <input id="stock-product-name" type="text" value={selectedProduct.name} disabled className="w-full rounded-lg border border-gray-300 bg-gray-100 px-3 py-2 text-sm text-gray-500 cursor-not-allowed" />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="stock-only-qty" className="text-sm font-semibold text-black">Kuantitas Stok</label>
+                  <NumberInput id="stock-only-qty" min={0} required value={stockOnlyValue} onChange={setStockOnlyValue} />
+                </div>
+                {formError && <p role="alert" className="text-xs font-medium text-red-500">{formError}</p>}
+                <div className="mt-2 flex justify-end gap-3 pt-4 border-t border-gray-100">
+                  <button type="button" onClick={closeModal} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-black transition hover:bg-gray-50">
+                    Batal
+                  </button>
+                  <button type="submit" disabled={saving || stockOnlyValue === null} className="rounded-lg bg-black px-6 py-2 text-sm font-semibold text-white transition active:scale-95 disabled:opacity-50">
+                    {saving ? "Menyimpan..." : "Simpan Stok"}
+                  </button>
+                </div>
+              </form>
+            ) : isEditMode || isCreateMode ? (
               <form onSubmit={handleSaveEdit} className="flex flex-col gap-4">
                 <ImageUpload 
                   value={editForm.image_url} 

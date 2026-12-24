@@ -129,6 +129,15 @@ export interface TransactionDetail {
   price_at_booking: string;
 }
 
+export interface TransactionProduct {
+  id: string;
+  transaction_id: string;
+  product_id: string;
+  product_name: string;
+  quantity: number;
+  price_at_booking: string;
+}
+
 export interface Transaction {
   transaction_id: string;
   customer_id: string;
@@ -144,6 +153,7 @@ export interface Transaction {
   created_at: string;
   updated_at: string;
   details: TransactionDetail[];
+  products?: TransactionProduct[];
 }
 
 export interface TransactionsResponse {
@@ -271,6 +281,7 @@ export interface CashierReservation {
   gross_amount: string;
   qr_string: string;
   qr_expires_at: string;
+  products?: TransactionProduct[];
 }
 
 export interface CashierReservationsResponse {

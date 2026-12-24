@@ -13,9 +13,9 @@ export async function proxy(request: NextRequest) {
     return res;
   };
 
-  // Secret key matching the Go backend.
+  // SF-04: never verify against a missing/placeholder secret — tokens would be forgeable.
   const rawSecret = process.env.JWT_SECRET?.trim();
-  if (!rawSecret) {
+  if (!rawSecret || rawSecret === "undefined") {
     console.error('JWT_SECRET is not configured in frontend environment');
     return redirectToLogin(true);
   }
@@ -26,12 +26,6 @@ export async function proxy(request: NextRequest) {
 
   // Jika tidak ada token sama sekali, tolak
   if (!token) {
-    return redirectToLogin();
-  }
-
-  // SF-04: never verify against a missing/placeholder secret — tokens would be forgeable.
-  const secret = process.env.JWT_SECRET;
-  if (!secret || secret === "undefined") {
     return redirectToLogin();
   }
 

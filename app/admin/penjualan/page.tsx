@@ -245,7 +245,14 @@ export default function PenjualanPage() {
                           </td>
                           <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{trx.capster_name}</td>
                           <td className="px-5 py-3 text-gray-600 max-w-[240px]">
-                            <span className="truncate">{trx.details.map((d) => d.service_name).join(", ") || "-"}</span>
+                            <div className="flex flex-col">
+                              <span className="truncate">{trx.details.map((d) => d.service_name).join(", ") || "-"}</span>
+                              {trx.products && trx.products.length > 0 && (
+                                <span className="truncate text-xs text-gray-400">
+                                  + {trx.products.map((p) => `${p.product_name} ×${p.quantity}`).join(", ")}
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td className="px-5 py-3 text-gray-600 whitespace-nowrap">
                             <div className="flex flex-col">
@@ -540,6 +547,18 @@ export default function PenjualanPage() {
                 <span className="text-sm text-gray-400">Tidak ada detail layanan.</span>
               )}
             </div>
+            {!detailLoading && detail && detail.products && detail.products.length > 0 && (
+              <div className="flex flex-col gap-1 border-b border-gray-100 pb-3">
+                <span className="text-xs font-bold uppercase text-gray-500">Detail Produk</span>
+                <div className="flex flex-col gap-1">
+                  {detail.products.map((item) => (
+                    <span key={item.id} className="font-semibold text-black">
+                      - {item.product_name} × {item.quantity} ({formatRupiah(Number(item.price_at_booking) * item.quantity)})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <span className="text-xs font-bold uppercase text-gray-500">Waktu</span>
               <span className="font-medium text-gray-600">{selectedTransaction.booking_date} • {selectedTransaction.start_time}</span>

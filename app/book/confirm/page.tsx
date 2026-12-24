@@ -21,7 +21,7 @@ import {
 
 export default function BookingConfirmationPage() {
   const router = useRouter();
-  const { state, dispatch } = useBooking();
+  const { state } = useBooking();
   const [copied, setCopied] = useState(false);
   const [backHref, setBackHref] = useState("/book/details");
 
@@ -113,7 +113,15 @@ export default function BookingConfirmationPage() {
           <div className="flex flex-col gap-3.5">
             {services.map((service) => (
               <div key={service.service_id} className="flex items-center gap-3.5">
-                <ServiceIconTile name={service.name} variant="row" />
+                {service.image_url ? (
+                  <img
+                    src={resolveImageUrl(service.image_url)}
+                    alt={service.name}
+                    className="h-11 w-11 shrink-0 rounded-xl border border-line object-cover"
+                  />
+                ) : (
+                  <ServiceIconTile name={service.name} variant="row" />
+                )}
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-bold text-ink">
                     {service.name}

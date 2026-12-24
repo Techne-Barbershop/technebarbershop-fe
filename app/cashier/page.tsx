@@ -73,29 +73,63 @@ export default function CashierPage() {
   }, []);
 
   const [qrRes, setQrRes] = useState<CashierReservation | null>(null);
+  const [qrProducts, setQrProducts] = useState<Array<{ product_id: string; name: string; quantity: number; price: number }>>([]);
+  const [qrTotalAmount, setQrTotalAmount] = useState<number>(0);
   const [shopProducts, setShopProducts] = useState<{ product_id: string; name: string; price: string; current_stock: number }[]>([]);
   const [checkoutProducts, setCheckoutProducts] = useState<Record<string, number>>({});
 
+  const loadShopProducts = async () => {
+    try {
+      const r = await api<{ data: { products: { product_id: string; name: string; price: string; current_stock: number }[] } }>("/api/cashier/products");
+      setShopProducts(r.data.products || []);
+    } catch {
+      // product list is optional context for the checkout dialog
+    }
+  };
+
   useEffect(() => {
-    (async () => {
-      try {
-        const { api } = await import("@/lib/api");
-        const r = await api<{ data: { products: { product_id: string; name: string; price: string; current_stock: number }[] } }>("/api/cashier/products");
-        setShopProducts(r.data.products || []);
-      } catch {
-        // product list is optional context for the checkout dialog
-      }
-    })();
+    void loadShopProducts();
   }, []);
 
   useEffect(() => {
     if (!confirmAction) setCheckoutProducts({});
   }, [confirmAction]);
 
+  const selectedProductLines = useMemo(
+    () =>
+      Object.entries(checkoutProducts)
+        .filter(([, q]) => q > 0)
+        .map(([product_id, quantity]) => {
+          const prod = shopProducts.find((p) => p.product_id === product_id);
+          return {
+            product_id,
+            name: prod?.name ?? product_id,
+            quantity,
+            price: Number(prod?.price ?? 0),
+          };
+        }),
+    [checkoutProducts, shopProducts],
+  );
+
+  const selectedProductsTotal = useMemo(
+    () => selectedProductLines.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    [selectedProductLines],
+  );
+
   const productLines = () =>
-    Object.entries(checkoutProducts)
-      .filter(([, q]) => q > 0)
-      .map(([product_id, quantity]) => ({ product_id, quantity }));
+    selectedProductLines.map(({ product_id, quantity }) => ({ product_id, quantity }));
+
+  const getReservationDisplayTotal = (res: CashierReservation) => {
+    const gross = Number(res.gross_amount);
+    if (res.gross_amount && !Number.isNaN(gross) && gross > 0) {
+      return gross;
+    }
+    const productsSum = (res.products ?? []).reduce(
+      (sum, item) => sum + Number(item.price_at_booking) * item.quantity,
+      0,
+    );
+    return Number(res.service_total) + productsSum;
+  };
   const [qrString, setQrString] = useState<string>("");
   const [qrLoading, setQrLoading] = useState(false);
   const [acting, setActing] = useState(false);
@@ -173,15 +207,16 @@ export default function CashierPage() {
     return Array.from(seen, ([id, name]) => ({ id, name }));
   }, [reservations, staffData]);
 
-  const handleCheckout = async (res: CashierReservation) => {
+  const handleCheckout = async (res: CashierReservation, lines: { product_id: string; quantity: number }[]) => {
     setCheckingOut(true);
     try {
       await api(`/api/cashier/reservations/${res.reservation_id}/checkout`, {
         method: "POST",
-        body: { products: productLines() },
+        body: { products: lines },
       });
       setSelectedRes(null);
       refetch();
+      void loadShopProducts();
     } catch (err) {
       window.alert(err instanceof Error ? err.message : "Gagal memproses pembayaran");
     } finally {
@@ -215,6 +250,7 @@ export default function CashierPage() {
       });
       setSelectedRes(null);
       refetch();
+      void loadShopProducts();
     } catch (err) {
       window.alert(err instanceof Error ? err.message : "Gagal membatalkan reservasi");
     } finally {
@@ -300,20 +336,26 @@ export default function CashierPage() {
       if (updated && updated.payment_status === "SETTLEMENT") {
         stopQrPolling();
         setQrRes(null);
+        setQrProducts([]);
+        setQrTotalAmount(0);
         setQrString("");
         setQrExpiresAt(0);
         setQrRemaining("");
         setSelectedRes(null);
         setQrisSuccessRes(updated);
         refetch();
+        void loadShopProducts();
       } else if (updated && (updated.payment_status === "CANCELLED" || updated.payment_status === "EXPIRED")) {
         stopQrPolling();
         setQrRes(null);
+        setQrProducts([]);
+        setQrTotalAmount(0);
         setQrString("");
         setQrExpiresAt(0);
         setQrRemaining("");
         setQrError("QRIS sudah kedaluwarsa atau dibatalkan");
         refetch();
+        void loadShopProducts();
       }
     } catch {
       // polling errors are non-fatal; keep polling
@@ -329,31 +371,55 @@ export default function CashierPage() {
     setQrError(null);
     setQrString(res.qr_string);
     setQrRes(res);
-    // Use stored expiry if available, otherwise default to 10 minutes from now
-    const fallbackExpiry = Date.now() + 10 * 60 * 1000; // eslint-disable-line react-hooks/purity -- event handler, not render
+    const attachedProducts = (res.products ?? []).map((p) => ({
+      product_id: p.product_id,
+      name: p.product_name,
+      quantity: p.quantity,
+      price: Number(p.price_at_booking),
+    }));
+    setQrProducts(attachedProducts);
+    setQrTotalAmount(getReservationDisplayTotal(res));
+    // Match backend Midtrans 3-minute CustomExpiry when qr_expires_at is absent
+    const fallbackExpiry = Date.now() + 3 * 60 * 1000;
     const expiresAt = res.qr_expires_at ? new Date(res.qr_expires_at).getTime() : fallbackExpiry;
     setQrExpiresAt(expiresAt);
     startQrPolling(res);
   };
 
-  const handleBayarQRIS = async (res: CashierReservation) => {
-    // If a QR was already generated for this reservation, just re-display it
-    // instead of hitting the (idempotent) endpoint again.
+  const handleBayarQRIS = async (
+    res: CashierReservation,
+    lines: Array<{ product_id: string; name: string; quantity: number; price: number }>,
+  ) => {
+    // If a QR was already generated for this reservation, never silently drop newly picked products.
     if (res.qr_string) {
+      if (lines.length > 0) {
+        setQrError("QRIS aktif sudah tersedia; tunggu kedaluwarsa atau gunakan Cash untuk mengubah produk.");
+        return;
+      }
       openExistingQr(res);
       return;
     }
     setQrError(null);
     setQrLoading(true);
     try {
-      const resp = await api<{ data: { qr_string: string } }>(
+      const resp = await api<{ data: { qr_string: string; qr_expires_at?: string } }>(
         `/api/cashier/reservations/${res.reservation_id}/qris`,
-        { method: "POST", body: { products: productLines() } },
+        {
+          method: "POST",
+          body: { products: lines.map(({ product_id, quantity }) => ({ product_id, quantity })) },
+        },
       );
+      const productsSum = lines.reduce((sum, item) => sum + item.price * item.quantity, 0);
       setQrString(resp.data.qr_string);
       setQrRes(res);
-      setQrExpiresAt(Date.now() + 10 * 60 * 1000); // eslint-disable-line react-hooks/purity -- event handler, not render
+      setQrProducts(lines);
+      setQrTotalAmount(Number(res.service_total) + productsSum);
+      const fallbackExpiry = Date.now() + 3 * 60 * 1000;
+      const expiresAt = resp.data.qr_expires_at ? new Date(resp.data.qr_expires_at).getTime() : fallbackExpiry;
+      setQrExpiresAt(expiresAt);
       startQrPolling(res);
+      refetch();
+      void loadShopProducts();
     } catch (err) {
       setQrError(err instanceof Error ? err.message : "Gagal membuat QRIS");
     } finally {
@@ -468,7 +534,7 @@ export default function CashierPage() {
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-black">
                       <Icon name={isPaid ? "check" : "close"} className={cn("h-4 w-4", isPaid ? "text-black" : "text-gray-300")} />
                       {isPaid ? `Lunas (${res.payment_method || "CASH"})` : "Belum Bayar"}
-                      <span className="text-gray-400">• {formatPrice(Number(res.service_total))}</span>
+                      <span className="text-gray-400">• {formatPrice(isPaid ? getReservationDisplayTotal(res) : Number(res.service_total))}</span>
                     </span>
                   </div>
                   <div className="flex gap-2 border-t border-gray-100 pt-2">
@@ -608,9 +674,26 @@ export default function CashierPage() {
                     <div className="ml-6 mt-0.5 text-sm text-gray-500">{formatDateDDMMYYYY(selectedRes.booking_date)}</div>
                   </div>
                   <div><div className="mb-1 text-[11px] font-bold tracking-widest text-gray-400 uppercase">Service</div><div className="text-[15px] font-semibold text-black">{selectedRes.service_names}</div><div className="ml-6 mt-0.5 text-sm text-gray-500">{formatPrice(Number(selectedRes.service_total))}</div></div>
+                  {selectedRes.products && selectedRes.products.length > 0 && (
+                    <div>
+                      <div className="mb-1 text-[11px] font-bold tracking-widest text-gray-400 uppercase">Produk</div>
+                      <div className="space-y-1">
+                        {selectedRes.products.map((p) => (
+                          <div key={p.id} className="flex items-center justify-between text-sm text-gray-700">
+                            <span>{p.product_name} × {p.quantity}</span>
+                            <span className="font-semibold text-black">{formatPrice(Number(p.price_at_booking) * p.quantity)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
                     <div><div className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">Payment</div>
                       <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-black"><Icon name={paid(selectedRes) ? "check" : "close"} className={cn("h-4 w-4", paid(selectedRes) ? "text-black" : "text-gray-300")} />{paid(selectedRes) ? `Lunas (${selectedRes.payment_method || "CASH"})` : "Belum Bayar"}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[11px] font-bold tracking-widest text-gray-400 uppercase">Total</div>
+                      <div className="text-sm font-bold text-black">{formatPrice(getReservationDisplayTotal(selectedRes))}</div>
                     </div>
                   </div>
                 </div>
@@ -716,7 +799,7 @@ export default function CashierPage() {
               <p className="text-[11px] font-semibold text-red-500 -mt-2">QRIS kedaluwarsa</p>
             )}
             
-            {/* SERVICES SECTION (BELOW QR) */}
+            {/* SERVICES & PRODUCTS SECTION (BELOW QR) */}
             <div className="w-full text-left bg-gray-50 p-3 rounded-xl border border-gray-100 mt-2">
               <div className="text-xs font-bold text-gray-500 mb-2 uppercase">Layanan</div>
               
@@ -733,15 +816,29 @@ export default function CashierPage() {
                   // Fallback if services API hasn't loaded or ID mapping fails
                   <div className="flex justify-between text-[13px] text-gray-600">
                     <span>{qrRes.service_names}</span>
-                    <span></span>
+                    <span>{formatPrice(Number(qrRes.service_total))}</span>
                   </div>
                 )}
               </div>
+
+              {qrProducts.length > 0 && (
+                <>
+                  <div className="text-xs font-bold text-gray-500 mt-3 mb-2 uppercase">Produk</div>
+                  <div className="flex flex-col gap-1.5 mb-2">
+                    {qrProducts.map((item) => (
+                      <div key={item.product_id} className="flex justify-between text-[13px] text-gray-600">
+                        <span>{item.name} × {item.quantity}</span>
+                        <span>{formatPrice(item.price * item.quantity)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
               
               {/* Total price */}
               <div className="flex justify-between border-t border-gray-200 pt-2 border-dashed">
                 <span className="text-sm font-bold text-black">Total</span>
-                <span className="text-sm font-bold text-black">{formatPrice(Number(qrRes.service_total))}</span>
+                <span className="text-sm font-bold text-black">{formatPrice(qrTotalAmount || getReservationDisplayTotal(qrRes))}</span>
               </div>
             </div>
           </div>
@@ -756,17 +853,22 @@ export default function CashierPage() {
               <Icon name={confirmAction.type === "QRIS" ? "qrcode" : confirmAction.type === "CASH" ? "wallet" : "close"} className="h-8 w-8" />
             </div>
             <h2 className="text-lg font-bold text-black">Konfirmasi {confirmAction.type === "CASH" ? "Pembayaran" : confirmAction.type === "QRIS" ? "QRIS" : "Pembatalan"}</h2>
-            {confirmAction.type !== "CANCEL" && shopProducts.length > 0 && (
-              <div className="mt-4 max-h-56 space-y-2 overflow-y-auto">
+            {confirmAction.type === "QRIS" && confirmAction.res.qr_string ? (
+              <div className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-left text-xs text-amber-800">
+                QRIS aktif sudah tersedia untuk sesi ini. Tunggu kedaluwarsa atau gunakan pembayaran Cash untuk mengubah produk.
+              </div>
+            ) : confirmAction.type !== "CANCEL" && shopProducts.length > 0 ? (
+              <div className="mt-2 w-full text-left max-h-56 space-y-2 overflow-y-auto">
                 <p className="text-xs font-semibold text-gray-500">Tambah Produk (opsional)</p>
                 {shopProducts.map((p) => (
-                  <div key={p.product_id} className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2">
-                    <div className="min-w-0">
+                  <div key={p.product_id} className="flex items-center justify-between gap-2 rounded-lg border border-gray-200 px-3 py-2">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold text-black">{p.name}</div>
                       <div className="text-xs text-gray-500">Stok: {p.current_stock} · {formatPrice(Number(p.price))}</div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <button
+                        type="button"
                         onClick={() => setCheckoutProducts((prev) => ({ ...prev, [p.product_id]: Math.max(0, (prev[p.product_id] ?? 0) - 1) }))}
                         className="flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50"
                       >
@@ -774,6 +876,7 @@ export default function CashierPage() {
                       </button>
                       <span className="w-6 text-center text-sm font-semibold text-black">{checkoutProducts[p.product_id] ?? 0}</span>
                       <button
+                        type="button"
                         onClick={() => setCheckoutProducts((prev) => ({ ...prev, [p.product_id]: Math.min(p.current_stock, (prev[p.product_id] ?? 0) + 1) }))}
                         className="flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50"
                       >
@@ -782,6 +885,24 @@ export default function CashierPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            ) : null}
+            {confirmAction.type !== "CANCEL" && (
+              <div className="w-full rounded-xl border border-gray-100 bg-gray-50 px-3.5 py-2.5 text-left text-xs space-y-1">
+                <div className="flex justify-between text-gray-600">
+                  <span>Layanan</span>
+                  <span>{formatPrice(Number(confirmAction.res.service_total))}</span>
+                </div>
+                {selectedProductsTotal > 0 && (
+                  <div className="flex justify-between text-gray-600">
+                    <span>Produk ({selectedProductLines.reduce((s, i) => s + i.quantity, 0)} item)</span>
+                    <span>{formatPrice(selectedProductsTotal)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t border-dashed border-gray-200 pt-1.5 text-sm font-bold text-black">
+                  <span>Total Bayar</span>
+                  <span>{formatPrice(Number(confirmAction.res.service_total) + selectedProductsTotal)}</span>
+                </div>
               </div>
             )}
             <p className="text-sm text-gray-500">
@@ -802,10 +923,12 @@ export default function CashierPage() {
                 onClick={() => {
                   const res = confirmAction.res;
                   const type = confirmAction.type;
+                  const capturedProductLines = productLines();
+                  const capturedDetailedLines = selectedProductLines;
                   setConfirmAction(null);
                   setActionRes(null);
-                  if (type === "CASH") handleCheckout(res);
-                  else if (type === "QRIS") handleBayarQRIS(res);
+                  if (type === "CASH") handleCheckout(res, capturedProductLines);
+                  else if (type === "QRIS") handleBayarQRIS(res, capturedDetailedLines);
                   else if (type === "CANCEL") handleCancel(res);
                 }}
               >
@@ -825,7 +948,7 @@ export default function CashierPage() {
             </div>
             <h2 className="text-lg font-bold text-black">Pembayaran Berhasil!</h2>
             <p className="text-sm text-gray-500">
-              Pembayaran QRIS untuk pelanggan <strong>{qrisSuccessRes.customer_name}</strong> telah berhasil diselesaikan sejumlah <strong>{formatPrice(Number(qrisSuccessRes.service_total))}</strong>.
+              Pembayaran QRIS untuk pelanggan <strong>{qrisSuccessRes.customer_name}</strong> telah berhasil diselesaikan sejumlah <strong>{formatPrice(getReservationDisplayTotal(qrisSuccessRes))}</strong>.
             </p>
             <div className="w-full mt-4">
               <PrimaryButton className="w-full" onClick={() => setQrisSuccessRes(null)}>

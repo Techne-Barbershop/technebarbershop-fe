@@ -12,9 +12,8 @@ import NumberInput from "@/components/ui/NumberInput";
 
 export default function LayananListView({ mode }: { mode: "admin" | "cashier" }) {
   const canEdit = mode === "admin";
-  // Services can also be edited by cashiers (backend PUT /api/admin/services is
-  // role-widened to ADMIN + CASHIER); create/delete stay admin-only.
-  const canEditServices = true;
+  // Services are read-only for cashiers; create/edit/delete stay admin-only.
+  const canEditServices = canEdit;
   const [openCategories, setOpenCategories] = useState<string[]>([]);
   const [openDropdown, setOpenDropdown] = useState<{ type: "category" | "service"; id: string } | null>(null);
 
