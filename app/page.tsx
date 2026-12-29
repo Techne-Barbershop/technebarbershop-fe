@@ -83,7 +83,9 @@ export default function LandingPage() {
         <div className="mx-auto w-full max-w-md px-5 pb-6">
           <h1 className="mt-1.5 text-[44px] leading-[0.95] font-black tracking-tight text-paper uppercase">
             <span className="block text-[15px] font-medium tracking-[0.3em]">Welcome To</span>
-            BARBER ANAK UI
+            BARBER
+            <br />
+            ANAK UI
           </h1>
           <p className="mt-3 max-w-[260px] text-[13px] leading-relaxed text-paper/80">
             Where you can Trust and Serene.
