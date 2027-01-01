@@ -20,6 +20,7 @@ type Action =
   | { type: "SET_PAYMENT"; payload: PaymentMethod }
   | { type: "SET_RESERVATION"; payload: { id: string; expiresAt: string; serverTimeOffsetMs?: number } }
   | { type: "CLEAR_RESERVATION" }
+  | { type: "MARK_CONFIRMED" }
   | { type: "HYDRATE"; payload: BookingState }
   | { type: "RESET" };
 
@@ -33,6 +34,7 @@ const initialState: BookingState = {
   reservationId: null,
   expiresAt: null,
   serverTimeOffsetMs: 0,
+  bookingConfirmed: false,
 };
 
 function reducer(state: BookingState, action: Action): BookingState {
@@ -53,6 +55,7 @@ function reducer(state: BookingState, action: Action): BookingState {
         reservationId: action.payload.id,
         expiresAt: action.payload.expiresAt,
         serverTimeOffsetMs: action.payload.serverTimeOffsetMs ?? 0,
+        bookingConfirmed: false,
       };
     case "CLEAR_RESERVATION":
       return {
@@ -60,6 +63,14 @@ function reducer(state: BookingState, action: Action): BookingState {
         reservationId: null,
         expiresAt: null,
         serverTimeOffsetMs: 0,
+      };
+    case "MARK_CONFIRMED":
+      return {
+        ...state,
+        reservationId: null,
+        expiresAt: null,
+        serverTimeOffsetMs: 0,
+        bookingConfirmed: true,
       };
     case "HYDRATE":
       return action.payload;

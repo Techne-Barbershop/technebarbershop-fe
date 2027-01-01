@@ -8,7 +8,7 @@ import TablePagination from "@/components/admin/TablePagination";
 import DateFilterModal from "@/components/admin/DateFilterModal";
 import { useApiPath } from "@/lib/useApi";
 import { downloadCSV } from "@/lib/export";
-import { formatPrice } from "@/lib/utils/format";
+import { formatDateDDMMYYYY, formatPrice } from "@/lib/utils/format";
 import type { PaymentAnalyticsResponse } from "@/lib/types/admin";
 import { cn } from "@/lib/utils/cn";
 
@@ -44,17 +44,11 @@ export default function PaymentsPage() {
       [
         "Payment Name",
         "Total Transaksi",
-        "Gross Payment",
-        "Penggunaan Voucher",
-        "Kembalian",
         "Net Payment",
       ],
       response.payments.map((payment) => [
         payment.payment_name,
         payment.total_transaksi,
-        payment.gross_payment,
-        payment.penggunaan_voucher,
-        payment.kembalian,
         payment.net_payment,
       ]),
     );
@@ -63,9 +57,6 @@ export default function PaymentsPage() {
   const summaryRows = summary
     ? [
         { label: "Total Transaksi", value: summary.total_transaksi.toLocaleString("id-ID") },
-        { label: "Pendapatan Kotor", value: formatPrice(Number(summary.pendapatan_kotor)) },
-        { label: "Penggunaan Voucher", value: summary.penggunaan_voucher },
-        { label: "Kembalian", value: formatPrice(Number(summary.kembalian)) },
         { label: "Total Pembayaran Net", value: formatPrice(Number(summary.total_pembayaran_net)) },
       ]
     : [];
@@ -84,7 +75,7 @@ export default function PaymentsPage() {
                 className="flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-black transition hover:bg-gray-50"
               >
                 <Icon name="calendar" className="h-4 w-4" />
-                {startDate && endDate ? `${startDate} s/d ${endDate}` : (startDate || endDate || "Semua Waktu")}
+                {startDate && endDate ? `${formatDateDDMMYYYY(startDate)} s/d ${formatDateDDMMYYYY(endDate)}` : (startDate ? formatDateDDMMYYYY(startDate) : (endDate ? formatDateDDMMYYYY(endDate) : "Semua Waktu"))}
               </button>
               <button
                 type="button"
@@ -108,21 +99,18 @@ export default function PaymentsPage() {
 
             <div className="overflow-hidden rounded-lg border border-gray-200 bg-white xl:col-span-2">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[700px] text-sm">
+                <table className="w-full min-w-[460px] text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-bold uppercase text-gray-500">
                       <th className="px-5 py-3 whitespace-nowrap">Payment Name</th>
                       <th className="px-5 py-3 text-right whitespace-nowrap">Total Transaksi</th>
-                      <th className="px-5 py-3 text-right whitespace-nowrap">Gross Payment</th>
-                      <th className="px-5 py-3 text-right whitespace-nowrap">Penggunaan Voucher</th>
-                      <th className="px-5 py-3 text-right whitespace-nowrap">Kembalian</th>
                       <th className="px-5 py-3 text-right whitespace-nowrap">Net Payment</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
                     {payments.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-5 py-6 text-sm text-gray-400">
+                        <td colSpan={3} className="px-5 py-6 text-sm text-gray-400">
                           Tidak ada data pembayaran pada rentang ini.
                         </td>
                       </tr>
@@ -131,9 +119,6 @@ export default function PaymentsPage() {
                       <tr key={`${payment.payment_name}-${index}`} className="hover:bg-gray-50/50">
                         <td className="px-5 py-3 font-semibold text-black whitespace-nowrap">{payment.payment_name}</td>
                         <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{payment.total_transaksi.toLocaleString("id-ID")}</td>
-                        <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{formatPrice(Number(payment.gross_payment))}</td>
-                        <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{payment.penggunaan_voucher}</td>
-                        <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{formatPrice(Number(payment.kembalian))}</td>
                         <td className="px-5 py-3 text-right font-bold text-black whitespace-nowrap">{formatPrice(Number(payment.net_payment))}</td>
                       </tr>
                     ))}

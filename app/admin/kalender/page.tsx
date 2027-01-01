@@ -138,7 +138,7 @@ export default function KalenderPage() {
             <div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-bold uppercase tracking-wider text-amber-900">
-                  Perlu Refund / Jadwalkan Ulang ({reconciliationNeeded.length} reservasi batal sudah dibayar)
+                  Perlu Jadwalkan Ulang ({reconciliationNeeded.length} reservasi batal sudah dibayar)
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -294,7 +294,7 @@ export default function KalenderPage() {
                   </div>
                   {selectedRes.reservation_status === "CANCELLED" && paid(selectedRes) && (
                     <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900">
-                      Perlu Refund / Jadwalkan Ulang: Pembayaran QRIS masuk setelah reservasi dibatalkan karena slot sudah terisi.
+                      Perlu Jadwalkan Ulang: Pembayaran QRIS masuk setelah reservasi dibatalkan karena slot sudah terisi.
                     </div>
                   )}
                 </div>

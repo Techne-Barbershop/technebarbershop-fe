@@ -7,7 +7,7 @@ import TablePagination from "@/components/admin/TablePagination";
 import DateFilterModal from "@/components/admin/DateFilterModal";
 import { useApiPath } from "@/lib/useApi";
 import { downloadCSV } from "@/lib/export";
-import { formatPrice } from "@/lib/utils/format";
+import { formatDateDDMMYYYY, formatPrice } from "@/lib/utils/format";
 import type { ItemSalesResponse, StaffResponse } from "@/lib/types/admin";
 import { cn } from "@/lib/utils/cn";
 
@@ -48,26 +48,12 @@ export default function ItemSalesView({ startDate, endDate, onOpenDateFilter }: 
         "Tipe",
         "Nama",
         "Sold",
-        "Kotor",
-        "Diskon",
-        "Diskon Penjualan",
-        "Pengembalian",
-        "Nett",
-        "Tax",
-        "Penggunaan Voucher",
         "Total Penjualan",
       ],
       response.items.map((item) => [
         item.tipe,
         item.nama,
         item.sold,
-        item.kotor,
-        item.diskon,
-        item.diskon_penjualan,
-        item.pengembalian,
-        item.nett,
-        item.tax,
-        item.penggunaan_voucher,
         item.total_penjualan,
       ]),
     );
@@ -76,14 +62,7 @@ export default function ItemSalesView({ startDate, endDate, onOpenDateFilter }: 
   const summaryRows = summary
     ? [
         { label: "Jumlah Terjual", value: summary.jumlah_terjual },
-        { label: "Kotor", value: formatPrice(Number(summary.kotor)) },
-        { label: "Diskon Item", value: formatPrice(Number(summary.diskon_item)) },
-        { label: "Total Diskon Penjualan", value: formatPrice(Number(summary.total_diskon_penjualan)) },
-        { label: "Pengembalian", value: formatPrice(Number(summary.pengembalian)) },
-        { label: "Nett", value: formatPrice(Number(summary.nett)) },
-        { label: "Pajak", value: formatPrice(Number(summary.pajak)) },
         { label: "Total Penjualan", value: formatPrice(Number(summary.total_penjualan)) },
-        { label: "Penggunaan Voucher", value: summary.penggunaan_voucher },
       ]
     : [];
 
@@ -100,7 +79,7 @@ export default function ItemSalesView({ startDate, endDate, onOpenDateFilter }: 
               className="flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-black transition hover:bg-gray-50"
             >
               <Icon name="calendar" className="h-4 w-4 shrink-0" />
-              {startDate && endDate ? `${startDate} s/d ${endDate}` : (startDate || endDate || "Semua Waktu")}
+              {startDate && endDate ? `${formatDateDDMMYYYY(startDate)} s/d ${formatDateDDMMYYYY(endDate)}` : (startDate ? formatDateDDMMYYYY(startDate) : (endDate ? formatDateDDMMYYYY(endDate) : "Semua Waktu"))}
             </button>
             <button
               type="button"
@@ -124,26 +103,19 @@ export default function ItemSalesView({ startDate, endDate, onOpenDateFilter }: 
 
           <div className="overflow-hidden rounded-lg border border-gray-200 bg-white xl:col-span-2">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[900px] text-sm">
+              <table className="w-full min-w-[560px] text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-bold uppercase text-gray-500">
                     <th className="px-5 py-3 whitespace-nowrap">Tipe</th>
                     <th className="px-5 py-3 whitespace-nowrap">Nama</th>
                     <th className="px-5 py-3 text-right whitespace-nowrap">Sold</th>
-                    <th className="px-5 py-3 text-right whitespace-nowrap">Kotor</th>
-                    <th className="px-5 py-3 text-right whitespace-nowrap">Diskon</th>
-                    <th className="px-5 py-3 text-right whitespace-nowrap">Diskon Penjualan</th>
-                    <th className="px-5 py-3 text-right whitespace-nowrap">Pengembalian</th>
-                    <th className="px-5 py-3 text-right whitespace-nowrap">Nett</th>
-                    <th className="px-5 py-3 text-right whitespace-nowrap">Tax</th>
-                    <th className="px-5 py-3 text-right whitespace-nowrap">Penggunaan Voucher</th>
                     <th className="px-5 py-3 text-right whitespace-nowrap">Total Penjualan</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {items.length === 0 && (
                     <tr>
-                      <td colSpan={11} className="px-5 py-6 text-sm text-gray-400">
+                      <td colSpan={4} className="px-5 py-6 text-sm text-gray-400">
                         Tidak ada data penjualan pada rentang ini.
                       </td>
                     </tr>
@@ -153,13 +125,6 @@ export default function ItemSalesView({ startDate, endDate, onOpenDateFilter }: 
                       <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{item.tipe}</td>
                       <td className="px-5 py-3 font-semibold text-black whitespace-nowrap">{item.nama}</td>
                       <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{item.sold}</td>
-                      <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{formatPrice(Number(item.kotor))}</td>
-                      <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{formatPrice(Number(item.diskon))}</td>
-                      <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{formatPrice(Number(item.diskon_penjualan))}</td>
-                      <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{formatPrice(Number(item.pengembalian))}</td>
-                      <td className="px-5 py-3 text-right font-medium text-black whitespace-nowrap">{formatPrice(Number(item.nett))}</td>
-                      <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{formatPrice(Number(item.tax))}</td>
-                      <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{item.penggunaan_voucher}</td>
                       <td className={cn("px-5 py-3 text-right font-bold whitespace-nowrap")}>{formatPrice(Number(item.total_penjualan))}</td>
                     </tr>
                   ))}

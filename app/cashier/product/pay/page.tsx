@@ -7,7 +7,7 @@ import { QRCodeCanvas } from "qrcode.react";
 import { Icon } from "@/components/icons";
 import { cn } from "@/lib/utils/cn";
 import { PrimaryButton, SecondaryButton } from "@/components/Buttons";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { formatPrice } from "@/lib/utils/format";
 
 interface Product { product_id: string; name: string; price: string }
@@ -40,10 +40,12 @@ function ProductPayContent() {
   const [confirmAction, setConfirmAction] = useState<"CASH" | "QRIS" | null>(null);
   const [showSuccess, setShowSuccess] = useState(false);
 
-  // QR state
+  // QR state (IT4-02: keep active batch & polling alive even when modal is minimized)
   const [qrBatchId, setQrBatchId] = useState("");
   const [qrString, setQrString] = useState("");
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrLoading, setQrLoading] = useState(false);
+  const [qrCancelling, setQrCancelling] = useState(false);
   const [qrError, setQrError] = useState<string | null>(null);
   const qrPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -95,11 +97,13 @@ function ProductPayContent() {
       );
       if (resp.data.payment_status === "SETTLEMENT") {
         stopQrPolling();
+        setQrModalOpen(false);
         setQrBatchId("");
         setQrString("");
         setShowSuccess(true);
       } else if (resp.data.payment_status === "CANCELLED" || resp.data.payment_status === "EXPIRED") {
         stopQrPolling();
+        setQrModalOpen(false);
         setQrBatchId("");
         setQrString("");
         setQrError("QRIS telah kedaluwarsa atau dibatalkan. Silakan buat QR baru.");
@@ -111,6 +115,10 @@ function ProductPayContent() {
 
   const handleQrisConfirm = async () => {
     setConfirmAction(null);
+    if (qrBatchId && qrString) {
+      setQrModalOpen(true);
+      return;
+    }
     setQrError(null);
     setQrLoading(true);
     try {
@@ -123,12 +131,38 @@ function ProductPayContent() {
       );
       setQrBatchId(resp.data.batch_id);
       setQrString(resp.data.qr_string);
+      setQrModalOpen(true);
       stopQrPolling();
       qrPollRef.current = setInterval(() => pollQrStatus(resp.data.batch_id), 3000);
     } catch (err) {
       setQrError(err instanceof Error ? err.message : "Gagal membuat QRIS");
     } finally {
       setQrLoading(false);
+    }
+  };
+
+  const handleCancelActiveQr = async () => {
+    if (!qrBatchId || qrCancelling) return;
+    if (!window.confirm("Batalkan tagihan QRIS yang sedang aktif?")) return;
+    setQrCancelling(true);
+    setQrError(null);
+    try {
+      await api(`/api/cashier/products/sale-cancel/${encodeURIComponent(qrBatchId)}`, {
+        method: "POST",
+      });
+      stopQrPolling();
+      setQrModalOpen(false);
+      setQrBatchId("");
+      setQrString("");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 409) {
+        // Payment settled right before cancel was clicked — immediately confirm status.
+        void pollQrStatus(qrBatchId);
+      } else {
+        setQrError(err instanceof Error ? err.message : "Gagal membatalkan QRIS aktif");
+      }
+    } finally {
+      setQrCancelling(false);
     }
   };
 
@@ -172,22 +206,49 @@ function ProductPayContent() {
         {/* Payment method choice */}
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Metode Pembayaran</h3>
+          {qrBatchId && !showSuccess && (
+            <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <div className="text-xs font-bold text-amber-900">
+                QRIS aktif sedang menunggu pembayaran ({qrBatchId})
+              </div>
+              <p className="mt-0.5 text-[11px] text-amber-800">
+                Buka kembali QR untuk dipindai pelanggan, atau batalkan QRIS aktif terlebih dahulu sebelum beralih ke pembayaran Cash.
+              </p>
+              <div className="mt-2.5 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setQrModalOpen(true)}
+                  className="flex-1 rounded-lg bg-black px-3 py-2 text-xs font-bold text-white transition hover:bg-gray-800"
+                >
+                  Lihat QR Aktif
+                </button>
+                <button
+                  type="button"
+                  disabled={qrCancelling}
+                  onClick={handleCancelActiveQr}
+                  className="rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                >
+                  {qrCancelling ? "Membatalkan..." : "Batalkan QRIS"}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="flex gap-3">
             <button
               onClick={() => setConfirmAction("CASH")}
-              disabled={submitting || loadingProducts || items.length === 0 || !!productsError}
+              disabled={submitting || loadingProducts || items.length === 0 || !!productsError || !!qrBatchId}
               className="flex-1 rounded-xl border border-black bg-white py-3 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50 hover:bg-gray-50"
             >
               <Icon name="wallet" className="mx-auto mb-1 h-5 w-5 text-black" />
               {submitting ? "Memproses..." : "Bayar Cash"}
             </button>
             <button
-              onClick={() => setConfirmAction("QRIS")}
+              onClick={() => (qrBatchId ? setQrModalOpen(true) : setConfirmAction("QRIS"))}
               disabled={qrLoading || loadingProducts || items.length === 0 || !!productsError}
               className="flex-1 rounded-xl border border-black bg-white py-3 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50 hover:bg-gray-50"
             >
               <Icon name="qrcode" className="mx-auto mb-1 h-5 w-5" />
-              {qrLoading ? "Memproses..." : "Bayar QRIS"}
+              {qrLoading ? "Memproses..." : qrBatchId ? "Lihat QR Aktif" : "Bayar QRIS"}
             </button>
           </div>
           {qrError && (
@@ -228,13 +289,18 @@ function ProductPayContent() {
       )}
 
       {/* QR Modal */}
-      {qrBatchId && (
+      {qrBatchId && qrModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-5">
-          <div className="absolute inset-0 bg-black/50" onClick={() => { stopQrPolling(); setQrBatchId(""); setQrString(""); }} />
+          <div className="absolute inset-0 bg-black/50" onClick={() => setQrModalOpen(false)} />
           <div className="relative flex w-full max-w-sm flex-col items-center gap-4 rounded-3xl bg-white p-6 shadow-xl">
             <div className="flex w-full items-center justify-between">
               <h2 className="text-lg font-bold text-black">Scan QRIS</h2>
-              <button onClick={() => { stopQrPolling(); setQrBatchId(""); setQrString(""); }} className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-500 transition hover:bg-gray-200">
+              <button
+                type="button"
+                aria-label="Tutup sementara"
+                onClick={() => setQrModalOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-gray-100 text-gray-500 transition hover:bg-gray-200"
+              >
                 <Icon name="close" className="h-4 w-4" />
               </button>
             </div>
@@ -262,10 +328,19 @@ function ProductPayContent() {
               </div>
             </div>
 
-            <div className="flex w-full items-center justify-center gap-2 text-xs font-medium text-gray-500 mt-2">
+            <div className="flex w-full items-center justify-center gap-2 text-xs font-medium text-gray-500 mt-1">
               <span className="h-2 w-2 animate-pulse rounded-full bg-black" />
               Menunggu pembayaran...
             </div>
+
+            <button
+              type="button"
+              disabled={qrCancelling}
+              onClick={handleCancelActiveQr}
+              className="w-full rounded-xl border border-red-200 bg-red-50 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+            >
+              {qrCancelling ? "Membatalkan QRIS..." : "Batalkan QRIS"}
+            </button>
           </div>
         </div>
       )}

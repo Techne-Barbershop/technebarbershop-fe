@@ -65,6 +65,7 @@ export interface BookingState {
   reservationId: string | null;
   expiresAt: string | null;
   serverTimeOffsetMs?: number;
+  bookingConfirmed?: boolean;
 }
 
 export type ReservationStatus = "Booked" | "Completed" | "Canceled";

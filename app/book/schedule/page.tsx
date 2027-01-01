@@ -36,10 +36,20 @@ export default function SchedulePage() {
   }, [isHydrated, services.length, artist, router]);
 
   const now = new Date();
+  const today = todayISO();
+  const initialDate = state.date && state.date >= today ? state.date : null;
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth());
-  const [selectedDate, setSelectedDate] = useState<string | null>(state.date);
-  const [selectedTime, setSelectedTime] = useState<string | null>(state.time);
+  const [selectedDate, setSelectedDate] = useState<string | null>(initialDate);
+  const [selectedTime, setSelectedTime] = useState<string | null>(initialDate ? state.time : null);
+
+  // IT4-03: Clear any hydrated past date if a booking session crossed midnight.
+  useEffect(() => {
+    if (isHydrated && selectedDate && selectedDate < todayISO()) {
+      setSelectedDate(null);
+      setSelectedTime(null);
+    }
+  }, [isHydrated, selectedDate]);
 
   const cells = useMemo(() => getMonthMatrix(year, month), [year, month]);
 
@@ -197,8 +207,6 @@ export default function SchedulePage() {
     reset();
     router.push("/");
   };
-
-  const today = todayISO();
 
   return (
     <div>

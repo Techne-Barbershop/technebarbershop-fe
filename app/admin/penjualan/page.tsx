@@ -9,7 +9,7 @@ import { api, unwrap } from "@/lib/api";
 import { useApiPath } from "@/lib/useApi";
 import type { Transaction, TransactionsResponse } from "@/lib/types/admin";
 import { cn } from "@/lib/utils/cn";
-import { addMinutes, formatDateTimeDDMMYYYY } from "@/lib/utils/format";
+import { addMinutes, formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from "@/lib/utils/format";
 
 interface ProductSale {
   id: string;
@@ -167,22 +167,25 @@ export default function PenjualanPage() {
 
       {["Transaksi (Layanan)", "Transaksi per Service (Layanan)"].includes(activeTab) && (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              { label: "Total Transaksi Berhasil (filter)", value: totalServiceTransactionsCount.toLocaleString("id-ID"), icon: "wallet" },
-              { label: "Total Pendapatan (filter)", value: formatRupiah(totalServiceRevenue), icon: "dollar" },
-            ].map((stat) => (
-              <div key={stat.label} className="rounded-lg border border-gray-200 bg-white p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-500">{stat.label}</span>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
-                    <Icon name={stat.icon as never} className="h-4.5 w-4.5" />
+          {activeTab === "Transaksi (Layanan)" && (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                { label: "Total Transaksi Berhasil (filter)", value: totalServiceTransactionsCount.toLocaleString("id-ID"), icon: "wallet" },
+                { label: "Total Pendapatan (filter)", sublabel: "Termasuk layanan & produk bundling", value: formatRupiah(totalServiceRevenue), icon: "dollar" },
+              ].map((stat) => (
+                <div key={stat.label} className="rounded-lg border border-gray-200 bg-white p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-gray-500">{stat.label}</span>
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
+                      <Icon name={stat.icon as never} className="h-4.5 w-4.5" />
+                    </div>
                   </div>
+                  <div className="mt-3 text-2xl font-bold text-black">{stat.value}</div>
+                  {stat.sublabel && <p className="mt-1 text-[11px] text-gray-400">{stat.sublabel}</p>}
                 </div>
-                <div className="mt-3 text-2xl font-bold text-black">{stat.value}</div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           <div className="rounded-lg border border-gray-200 bg-white">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-gray-200 px-4 py-3 gap-4">
@@ -195,7 +198,7 @@ export default function PenjualanPage() {
                   className="flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-black transition hover:bg-gray-50"
                 >
                   <Icon name="calendar" className="h-4 w-4" />
-                  {startDate && endDate ? `${startDate} s/d ${endDate}` : (startDate || endDate || "Semua Waktu")}
+                  {startDate && endDate ? `${formatDateDDMMYYYY(startDate)} s/d ${formatDateDDMMYYYY(endDate)}` : (startDate ? formatDateDDMMYYYY(startDate) : (endDate ? formatDateDDMMYYYY(endDate) : "Semua Waktu"))}
                 </button>
               </div>
             </div>
@@ -231,7 +234,7 @@ export default function PenjualanPage() {
                       {transactions.map((trx) => (
                         <tr key={trx.transaction_id} className="transition hover:bg-gray-50/50">
                           <td className="px-5 py-3 font-medium text-gray-600 whitespace-nowrap">{trx.transaction_id}</td>
-                          <td className="px-5 py-3 font-medium text-gray-600 whitespace-nowrap">{formatDateTime(trx.created_at)}</td>
+                          <td className="px-5 py-3 font-medium text-gray-600 whitespace-nowrap">{formatDateTime(trx.paid_at || trx.created_at)}</td>
                           <td className="px-5 py-3 whitespace-nowrap">
                             <div className="flex flex-col">
                               <span className="font-semibold text-black">{trx.customer_name}</span>
@@ -251,7 +254,7 @@ export default function PenjualanPage() {
                           </td>
                           <td className="px-5 py-3 text-gray-600 whitespace-nowrap">
                             <div className="flex flex-col">
-                              <span>{trx.booking_date}</span>
+                              <span>{formatDateDDMMYYYY(trx.booking_date)}</span>
                               <span className="text-xs text-gray-400">{trx.start_time} - {addMinutes(trx.start_time, trx.total_duration_minutes || 0)}</span>
                             </div>
                           </td>
@@ -358,7 +361,7 @@ export default function PenjualanPage() {
                           </td>
                           <td className="px-5 py-3 text-gray-600 whitespace-nowrap">
                             <div className="flex flex-col">
-                              <span>{item.trx.booking_date}</span>
+                              <span>{formatDateDDMMYYYY(item.trx.booking_date)}</span>
                               <span className="text-xs text-gray-400">{item.trx.start_time}</span>
                             </div>
                           </td>
@@ -463,7 +466,7 @@ export default function PenjualanPage() {
                   className="flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-black transition hover:bg-gray-50"
                 >
                   <Icon name="calendar" className="h-4 w-4" />
-                  {startDate && endDate ? `${startDate} s/d ${endDate}` : (startDate || endDate || "Semua Waktu")}
+                  {startDate && endDate ? `${formatDateDDMMYYYY(startDate)} s/d ${formatDateDDMMYYYY(endDate)}` : (startDate ? formatDateDDMMYYYY(startDate) : (endDate ? formatDateDDMMYYYY(endDate) : "Semua Waktu"))}
                 </button>
               </div>
             </div>
@@ -472,7 +475,7 @@ export default function PenjualanPage() {
             {!productLoading && !productError && (
             <>
             <div className="overflow-x-auto pb-4">
-              <table className="w-full min-w-[1000px] text-sm">
+              <table className="w-full min-w-[860px] text-sm">
                 <thead>
                   <tr className="border-b border-gray-100 bg-gray-50/50 text-left text-xs font-bold uppercase text-gray-500">
                     <th className="px-5 py-3 whitespace-nowrap">ID</th>
@@ -480,7 +483,6 @@ export default function PenjualanPage() {
                     <th className="px-5 py-3 whitespace-nowrap">Produk</th>
                     <th className="px-5 py-3 text-right whitespace-nowrap">Qty</th>
                     <th className="px-5 py-3 text-right whitespace-nowrap">Total</th>
-                    <th className="px-5 py-3 whitespace-nowrap">Kasir</th>
                     <th className="px-5 py-3 whitespace-nowrap">Metode</th>
                     <th className="px-5 py-3 whitespace-nowrap">Status</th>
                   </tr>
@@ -488,7 +490,7 @@ export default function PenjualanPage() {
                 <tbody className="divide-y divide-gray-100">
                   {productSales.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-5 py-6 text-center text-sm text-gray-400">Belum ada penjualan produk.</td>
+                      <td colSpan={7} className="px-5 py-6 text-center text-sm text-gray-400">Belum ada penjualan produk.</td>
                     </tr>
                   )}
                   {productSales.map((sale) => (
@@ -507,10 +509,16 @@ export default function PenjualanPage() {
                       </td>
                       <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{sale.quantity}</td>
                       <td className="px-5 py-3 text-right font-bold text-black whitespace-nowrap">{formatRupiah(sale.total_price)}</td>
-                      <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{sale.cashier_name}</td>
                       <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{sale.payment_method}</td>
                       <td className="px-5 py-3 whitespace-nowrap">
-                        <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase", sale.payment_status === "SETTLEMENT" ? "bg-green-50 text-green-700" : "bg-yellow-50 text-yellow-700")}>
+                        <span className={cn(
+                          "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
+                          sale.payment_status === "SETTLEMENT"
+                            ? "bg-green-50 text-green-700"
+                            : sale.payment_status === "CANCELLED"
+                              ? "bg-red-50 text-red-700"
+                              : "bg-yellow-50 text-yellow-700",
+                        )}>
                           {sale.payment_status}
                         </span>
                       </td>
@@ -622,7 +630,7 @@ export default function PenjualanPage() {
             )}
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <span className="text-xs font-bold uppercase text-gray-500">Waktu</span>
-              <span className="font-medium text-gray-600">{selectedTransaction.booking_date} • {selectedTransaction.start_time}</span>
+              <span className="font-medium text-gray-600">{formatDateDDMMYYYY(selectedTransaction.booking_date)} • {selectedTransaction.start_time}</span>
             </div>
             <div className="flex items-center justify-between border-b border-gray-100 pb-3">
               <span className="text-xs font-bold uppercase text-gray-500">Total Durasi</span>

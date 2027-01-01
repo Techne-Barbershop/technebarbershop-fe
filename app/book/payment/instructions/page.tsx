@@ -16,7 +16,7 @@ type Status = "idle" | "submitting" | "success";
 
 export default function PaymentInstructionsPage() {
   const router = useRouter();
-  const { state, reset, dispatch } = useBooking();
+  const { state, reset, dispatch, isHydrated } = useBooking();
   const [status, setStatus] = useState<Status>("idle");
   const [qrString, setQrString] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
@@ -27,11 +27,20 @@ export default function PaymentInstructionsPage() {
   const totalPrice = sumPrices(services);
   const totalDuration = sumDurations(services);
   const isQris = method?.id === "qris";
+  const effectiveStatus: Status = state.bookingConfirmed ? "success" : status;
 
   const handleSettled = useCallback(() => {
     setStatus("success");
-    dispatch({ type: "CLEAR_RESERVATION" });
+    dispatch({ type: "MARK_CONFIRMED" });
   }, [dispatch]);
+
+  // IT4-01: Prevent infinite "Memuat QR..." spinner if user lands/reloads here without
+  // an active reservationId and without a confirmed payment state.
+  useEffect(() => {
+    if (isHydrated && isQris && !state.reservationId && !state.bookingConfirmed && status !== "success") {
+      router.replace("/book/payment");
+    }
+  }, [isHydrated, isQris, state.reservationId, state.bookingConfirmed, status, router]);
 
   useEffect(() => {
     if (!state.reservationId || !isQris) return;
@@ -93,7 +102,7 @@ export default function PaymentInstructionsPage() {
   }, [state.reservationId, isQris, retryCount, dispatch]);
 
   useEffect(() => {
-    if (!state.reservationId || !isQris || status === "success") return;
+    if (!state.reservationId || !isQris || effectiveStatus === "success") return;
 
     let isMounted = true;
     const interval = setInterval(async () => {
@@ -111,7 +120,7 @@ export default function PaymentInstructionsPage() {
         if (latestStatus === "BOOKED" || latestStatus === "COMPLETED") {
           clearInterval(interval);
           setStatus("success");
-          dispatch({ type: "CLEAR_RESERVATION" });
+          dispatch({ type: "MARK_CONFIRMED" });
         } else if (latestStatus === "CANCELLED") {
           clearInterval(interval);
           alert("Waktu pembayaran telah habis atau reservasi telah dibatalkan.");
@@ -127,7 +136,7 @@ export default function PaymentInstructionsPage() {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [state.reservationId, isQris, status, reset, router]);
+  }, [state.reservationId, isQris, effectiveStatus, dispatch, reset, router]);
 
   const [cancelling, setCancelling] = useState(false);
 
@@ -203,7 +212,7 @@ export default function PaymentInstructionsPage() {
     <div>
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-[22px] font-bold text-ink">Payment</h1>
-        <PaymentTimer disabled={status === "success"} onSettled={handleSettled} />
+        <PaymentTimer disabled={effectiveStatus === "success"} onSettled={handleSettled} />
       </div>
 
       <div className="mt-1">
@@ -289,7 +298,7 @@ export default function PaymentInstructionsPage() {
         <div className="flex flex-col gap-3 w-full">
           <button
             onClick={handleCancel}
-            disabled={cancelling || status !== "idle"}
+            disabled={cancelling || effectiveStatus !== "idle"}
             className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50 text-[15px] font-bold text-red-600 transition active:scale-[0.99] disabled:opacity-50"
           >
             {cancelling ? "Membatalkan..." : "Batalkan Reservasi"}
@@ -297,11 +306,11 @@ export default function PaymentInstructionsPage() {
         </div>
       </BottomBar>
 
-      {status !== "idle" ? (
+      {effectiveStatus !== "idle" ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
           <div className="animate-fade-in absolute inset-0 bg-black/50" />
           <div className="animate-sheet-up relative w-full max-w-md rounded-t-3xl bg-paper px-6 py-8 sm:rounded-3xl">
-            {status === "submitting" ? (
+            {effectiveStatus === "submitting" ? (
               <div className="flex flex-col items-center text-center">
                 <div className="flex h-16 w-16 animate-pulse items-center justify-center rounded-full bg-ink text-paper">
                   <Icon name="clock" className="h-7 w-7" />

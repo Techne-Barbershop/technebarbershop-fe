@@ -6,8 +6,7 @@ import { api } from "@/lib/api";
 import { Icon } from "@/components/icons";
 import DateFilterModal from "@/components/admin/DateFilterModal";
 import Avatar from "@/components/admin/Avatar";
-import { formatPrice } from "@/lib/utils/format";
-import { addMinutes } from "@/lib/utils/format";
+import { addMinutes, formatDateDDMMYYYY, formatPrice } from "@/lib/utils/format";
 import { getPaginationItems } from "@/lib/utils/pagination";
 
 interface Customer {
@@ -132,7 +131,7 @@ export default function PelangganDetailView() {
           className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-sm font-semibold text-black transition hover:bg-gray-50"
         >
           <Icon name="calendar" className="h-4 w-4" />
-          {startDate && endDate ? `${startDate} - ${endDate}` : "Semua Waktu"}
+          {startDate && endDate ? `${formatDateDDMMYYYY(startDate)} - ${formatDateDDMMYYYY(endDate)}` : "Semua Waktu"}
         </button>
       </div>
 
@@ -221,7 +220,7 @@ export default function PelangganDetailView() {
                           {res.service_names || "-"}
                         </td>
                         <td className="px-5 py-3">
-                          <p className="font-semibold text-black">{res.booking_date}</p>
+                          <p className="font-semibold text-black">{formatDateDDMMYYYY(res.booking_date)}</p>
                           <p className="text-xs text-gray-500">{res.start_time} - {addMinutes(res.start_time, res.duration_minutes)}</p>
                         </td>
                         <td className="px-5 py-3 text-gray-600">

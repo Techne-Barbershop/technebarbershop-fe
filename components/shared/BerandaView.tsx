@@ -43,6 +43,8 @@ function formatDate(dateString: string) {
 
 const STATUS_LABELS: Record<string, string> = {
   BOOKED: "BOOKED",
+  PAID: "PAID",
+  PENDING: "PENDING",
   PENDING_PAYMENT: "PENDING PAYMENT",
   COMPLETED: "COMPLETED",
   CANCELLED: "CANCELLED",
@@ -112,16 +114,18 @@ export default function BerandaView({ mode }: { mode: "admin" | "cashier" }) {
             if (dayIndex !== -1) {
               newChartData[dayIndex].revenue += Number(tx.total_price) || 0;
             }
+            // IT4-04: Only include settled/paid transactions in "5 Transaksi Terbaru"
+            // so cancelled QRIS attempts and unpaid bookings match product-sales filtering.
+            merged.push({
+              id: tx.transaction_id,
+              title: tx.customer_name || tx.customer_id,
+              subtitle: "Jasa/Layanan",
+              total_price: tx.total_price,
+              date: txTimestamp,
+              status: tx.status,
+              is_product: false,
+            });
           }
-          merged.push({
-            id: tx.transaction_id,
-            title: tx.customer_name || tx.customer_id,
-            subtitle: "Jasa/Layanan",
-            total_price: tx.total_price,
-            date: txTimestamp,
-            status: tx.status,
-            is_product: false,
-          });
         }
 
         for (const ps of pss) {
@@ -206,6 +210,7 @@ export default function BerandaView({ mode }: { mode: "admin" | "cashier" }) {
             <span className={`rounded-full px-2.5 py-1 text-[10px] font-medium ${
                   transaction.status === "PAID" || transaction.status === "COMPLETED" || transaction.status === "SETTLEMENT" ? "bg-green-100 text-green-700" :
                   transaction.status === "PENDING" ? "bg-yellow-100 text-yellow-700" :
+                  transaction.status === "CANCELLED" ? "bg-red-50 text-red-700" :
                   "bg-gray-100 text-gray-700"
                 }`}>
               {STATUS_LABELS[transaction.status] ?? transaction.status}
