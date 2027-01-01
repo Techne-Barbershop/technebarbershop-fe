@@ -27,6 +27,14 @@ export default function CashierSidebar({
     if (href === "/cashier") {
       return pathname === href;
     }
+    if (href === "/cashier/order") {
+      return (
+        pathname === href ||
+        pathname.startsWith("/cashier/order/") ||
+        pathname.startsWith("/cashier/walkin") ||
+        pathname.startsWith("/cashier/product")
+      );
+    }
     return pathname === href || pathname.startsWith(`${href}/`);
   };
 

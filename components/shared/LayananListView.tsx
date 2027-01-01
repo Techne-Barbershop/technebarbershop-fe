@@ -152,7 +152,7 @@ export default function LayananListView({ mode }: { mode: "admin" | "cashier" })
         return (
           <div key={category.category_id} className="rounded-lg border border-gray-200 bg-white shadow-sm">
             <div className={`flex w-full items-center gap-3 px-5 py-4 bg-gray-50/50 transition-colors ${isOpen ? "border-b border-gray-200 rounded-t-lg" : "rounded-lg"}`}>
-              <div className="placeholder-stripes flex h-12 w-32 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-400 bg-white overflow-hidden">
+              <div className="placeholder-stripes flex h-10 w-16 sm:h-12 sm:w-32 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-400 bg-white overflow-hidden">
                 {category.image_url ? (
                   <img src={resolveImageUrl(category.image_url)} alt={category.name} className="h-full w-full object-cover" />
                 ) : (
@@ -363,9 +363,9 @@ export default function LayananListView({ mode }: { mode: "admin" | "cashier" })
               <span className="text-xs font-bold uppercase text-gray-500">Nama Kategori</span>
               <span className="font-semibold text-black">{modalState.data.name}</span>
             </div>
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+            <div className="flex flex-col gap-1 border-b border-gray-100 pb-3">
               <span className="text-xs font-bold uppercase text-gray-500">Deskripsi</span>
-              <span className="font-semibold text-gray-600">{(modalState.data as Category).description || "-"}</span>
+              <span className="text-sm font-medium text-gray-600 break-words leading-relaxed">{(modalState.data as Category).description || "-"}</span>
             </div>
             <div className="flex justify-end pt-2">
               <button onClick={closeModal} className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white">Tutup</button>
@@ -427,9 +427,9 @@ export default function LayananListView({ mode }: { mode: "admin" | "cashier" })
               <span className="text-xs font-bold uppercase text-gray-500">Durasi</span>
               <span className="font-semibold text-black">{formatDuration((modalState.data as Service).duration_minutes)}</span>
             </div>
-            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+            <div className="flex flex-col gap-1 border-b border-gray-100 pb-3">
               <span className="text-xs font-bold uppercase text-gray-500">Deskripsi</span>
-              <span className="font-semibold text-gray-600">{(modalState.data as Service).description || "-"}</span>
+              <span className="text-sm font-medium text-gray-600 break-words leading-relaxed">{(modalState.data as Service).description || "-"}</span>
             </div>
             <div className="flex justify-end pt-2">
               <button onClick={closeModal} className="rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white">Tutup</button>

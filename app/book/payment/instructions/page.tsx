@@ -30,7 +30,8 @@ export default function PaymentInstructionsPage() {
 
   const handleSettled = useCallback(() => {
     setStatus("success");
-  }, []);
+    dispatch({ type: "CLEAR_RESERVATION" });
+  }, [dispatch]);
 
   useEffect(() => {
     if (!state.reservationId || !isQris) return;
@@ -61,7 +62,22 @@ export default function PaymentInstructionsPage() {
           throw new Error(errMsg);
         }
         const data = await res.json();
-        if (isMounted) setQrString(data.data.qr_string);
+        if (isMounted) {
+          setQrString(data.data.qr_string);
+          if (data.data.qr_expires_at && state.reservationId) {
+            const serverOffset = data.data.server_time
+              ? new Date(data.data.server_time).getTime() - Date.now()
+              : 0;
+            dispatch({
+              type: "SET_RESERVATION",
+              payload: {
+                id: state.reservationId,
+                expiresAt: data.data.qr_expires_at,
+                serverTimeOffsetMs: serverOffset,
+              },
+            });
+          }
+        }
       } catch (err) {
         if (isMounted) {
           setQrError(err instanceof Error ? err.message : "Gagal memuat kode QRIS.");
@@ -74,7 +90,7 @@ export default function PaymentInstructionsPage() {
     return () => {
       isMounted = false;
     };
-  }, [state.reservationId, isQris, retryCount]);
+  }, [state.reservationId, isQris, retryCount, dispatch]);
 
   useEffect(() => {
     if (!state.reservationId || !isQris || status === "success") return;
@@ -95,6 +111,7 @@ export default function PaymentInstructionsPage() {
         if (latestStatus === "BOOKED" || latestStatus === "COMPLETED") {
           clearInterval(interval);
           setStatus("success");
+          dispatch({ type: "CLEAR_RESERVATION" });
         } else if (latestStatus === "CANCELLED") {
           clearInterval(interval);
           alert("Waktu pembayaran telah habis atau reservasi telah dibatalkan.");

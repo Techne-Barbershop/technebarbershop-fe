@@ -135,17 +135,15 @@ function ProductPayContent() {
   useEffect(() => () => stopQrPolling(), []);
 
   return (
-    <div className="min-h-[100dvh] bg-gray-50 pb-24">
-      <div className="border-b border-gray-200 bg-white px-5 py-4">
-        <div className="flex items-center gap-4">
-          <Link href="/cashier/product" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50">
-            <Icon name="arrowLeft" className="h-5 w-5" />
-          </Link>
-          <h1 className="text-xl font-bold text-black">Ringkasan Pembelian</h1>
-        </div>
+    <div className="pb-24">
+      <div className="mb-4 flex items-center gap-3">
+        <Link href="/cashier/product" aria-label="Kembali ke pilih produk" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:bg-gray-50">
+          <Icon name="arrowLeft" className="h-5 w-5" />
+        </Link>
+        <h1 className="text-xl font-bold text-black">Ringkasan Pembelian</h1>
       </div>
 
-      <div className="px-5 py-4 space-y-4">
+      <div className="space-y-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Produk</h3>
           {loadingProducts && <p className="py-3 text-sm text-gray-400">Memuat produk...</p>}
@@ -180,7 +178,7 @@ function ProductPayContent() {
               disabled={submitting || loadingProducts || items.length === 0 || !!productsError}
               className="flex-1 rounded-xl border border-black bg-white py-3 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50 hover:bg-gray-50"
             >
-              <Icon name="wallet" className="mx-auto mb-1 h-5 w-5 text-gray-500" />
+              <Icon name="wallet" className="mx-auto mb-1 h-5 w-5 text-black" />
               {submitting ? "Memproses..." : "Bayar Cash"}
             </button>
             <button

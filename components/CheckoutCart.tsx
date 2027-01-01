@@ -62,7 +62,7 @@ export default function CheckoutCart({
                         type="button"
                         onClick={() => onRemove(item.service_id)}
                         aria-label={`Remove ${item.name}`}
-                        className="flex h-6 w-6 items-center justify-center rounded-md text-graphite transition hover:bg-fog active:scale-90"
+                        className="flex h-10 w-10 -mr-2 items-center justify-center rounded-lg text-graphite transition hover:bg-fog active:scale-90"
                       >
                         <Icon name="close" className="h-4 w-4" />
                       </button>

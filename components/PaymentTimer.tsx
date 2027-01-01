@@ -15,6 +15,7 @@ export default function PaymentTimer({ disabled = false, onSettled }: PaymentTim
   const { state, reset } = useBooking();
   const router = useRouter();
   const [timeLeft, setTimeLeft] = useState<number>(0);
+  const [verifying, setVerifying] = useState<boolean>(false);
 
   useEffect(() => {
     if (disabled || !state.expiresAt) return;
@@ -25,40 +26,48 @@ export default function PaymentTimer({ disabled = false, onSettled }: PaymentTim
     let expiredHandled = false;
     let cancelled = false;
 
+    // When Midtrans QRIS reaches 00:00, do NOT immediately call PATCH /cancel:
+    // a bank webhook for a last-second tap may still be in flight. Instead, poll
+    // reservation status for up to 15 seconds while the backend grace-period sweeper
+    // (or Midtrans expire webhook) handles cancellation safely.
     const handleExpiry = async () => {
       if (expiredHandled) return;
       expiredHandled = true;
       setTimeLeft(0);
+      setVerifying(true);
 
       if (state.reservationId) {
         const token = localStorage.getItem("customer_token");
         const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
-        try {
-          const cancelRes = await fetch(`${API_URL}/api/reservations/${state.reservationId}/cancel`, {
-            method: "PATCH",
-            headers,
-          });
-
-          if (!cancelRes.ok) {
-            // Check whether payment actually settled right before expiry
+        for (let attempt = 0; attempt < 5; attempt++) {
+          if (cancelled) return;
+          try {
             const statusRes = await fetch(`${API_URL}/api/reservations/${state.reservationId}`, { headers });
             if (statusRes.ok) {
               const statusJson = await statusRes.json();
               const latestStatus = statusJson?.data?.status;
               if (latestStatus === "BOOKED" || latestStatus === "COMPLETED") {
-                if (!cancelled) onSettled?.();
+                if (!cancelled) {
+                  setVerifying(false);
+                  onSettled?.();
+                }
                 return;
               }
+              if (latestStatus === "CANCELLED") {
+                break;
+              }
             }
+          } catch {
+            // retry during short grace check
           }
-        } catch {
-          // Proceed with expiry redirect if network fails
+          await new Promise((resolve) => setTimeout(resolve, 3000));
         }
       }
 
       if (cancelled) return;
-      alert("Waktu pembayaran telah habis (maksimal 3 menit). Reservasi dan QRIS Anda otomatis dibatalkan.");
+      setVerifying(false);
+      alert("Waktu pembayaran QRIS telah habis. Jika saldo Anda sudah terpotong, silakan hubungi admin/kasir dengan bukti pembayaran.");
       reset();
       router.push("/");
     };
@@ -92,7 +101,7 @@ export default function PaymentTimer({ disabled = false, onSettled }: PaymentTim
     <div className="flex items-center gap-2 rounded-full bg-red-50 px-3 py-1.5 text-red-600">
       <Icon name="clock" className="h-4 w-4" />
       <span className="text-[13px] font-bold tabular-nums">
-        {m.toString().padStart(2, "0")}:{s.toString().padStart(2, "0")}
+        {verifying ? "Memeriksa..." : `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`}
       </span>
     </div>
   );

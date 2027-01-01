@@ -27,5 +27,9 @@ export default function ServiceIconTile({
     );
   }
 
-  return <Icon name={icon} aria-hidden className={cn("h-7 w-7 shrink-0 text-ink", className)} />;
+  return (
+    <div className={cn("flex h-12 w-12 shrink-0 items-center justify-center", className)}>
+      <Icon name={icon} aria-hidden className="h-7 w-7 text-ink" />
+    </div>
+  );
 }

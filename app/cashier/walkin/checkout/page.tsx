@@ -30,6 +30,7 @@ function WalkinCheckoutContent() {
   const [services, setServices] = useState<Service[]>([]);
   const [capsterName, setCapsterName] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [customerLookup, setCustomerLookup] = useState<CustomerLookup | null>(null);
   const [lookupLoading, setLookupLoading] = useState(false);
@@ -89,8 +90,11 @@ function WalkinCheckoutContent() {
     return `${String(Math.floor(t / 60) % 24).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
   })() : "");
 
+  const backHref = `/cashier/walkin/schedule?services=${encodeURIComponent(serviceIds.join(","))}&duration=${totalDuration}`;
+
   const handleConfirm = async () => {
     setSubmitting(true);
+    setSubmitError("");
     try {
       await api("/api/cashier/walkin", {
         method: "POST",
@@ -105,23 +109,30 @@ function WalkinCheckoutContent() {
       });
       router.push("/cashier");
     } catch (err) {
-      window.alert(err instanceof Error ? err.message : "Gagal membuat walk-in");
+      setSubmitError(err instanceof Error ? err.message : "Gagal membuat walk-in");
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="min-h-[100dvh] bg-gray-50 pb-24">
-      <div className="border-b border-gray-200 bg-white px-5 py-4">
-        <div className="flex items-center gap-4">
-          <Link href="/cashier/walkin/schedule" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50">
-            <Icon name="arrowLeft" className="h-5 w-5" />
-          </Link>
-          <h1 className="text-xl font-bold text-black">Ringkasan Walk In</h1>
-        </div>
+    <div className="pb-24">
+      <div className="mb-4 flex items-center gap-3">
+        <Link href={backHref} aria-label="Kembali ke jadwal" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:bg-gray-50">
+          <Icon name="arrowLeft" className="h-5 w-5" />
+        </Link>
+        <h1 className="text-xl font-bold text-black">Ringkasan Walk In</h1>
       </div>
 
-      <div className="px-5 py-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+      {submitError && (
+        <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          <span>{submitError}</span>
+          <button type="button" onClick={() => setSubmitError("")} className="rounded-md px-2 py-1 text-xs font-bold text-red-700 hover:bg-red-100">
+            Tutup
+          </button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Layanan</h3>
           {selectedServices.map((s) => (

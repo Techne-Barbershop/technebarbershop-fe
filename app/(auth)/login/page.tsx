@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/Logo";
 import { PrimaryButton } from "@/components/Buttons";
@@ -40,7 +41,9 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-[100dvh] w-full flex-col bg-paper text-ink">
       <div className="flex h-16 items-center px-5 border-b border-line">
-        <Logo />
+        <Link href="/" aria-label="Kembali ke beranda" className="inline-flex items-center">
+          <Logo />
+        </Link>
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-12">
@@ -73,7 +76,7 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@techne.com, worker@techne.com..."
+                  placeholder="nama@contoh.com"
                   className="h-12 w-full rounded-xl border border-line bg-paper pr-4 pl-10 text-[14px] text-ink outline-none placeholder:text-smoke focus:border-ink transition-colors"
                 />
               </div>

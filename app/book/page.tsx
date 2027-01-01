@@ -126,7 +126,8 @@ export default function ServiceSelectionPage() {
                 return (
                   <div
                     key={service.service_id}
-                    className="flex items-center gap-3 py-3.5"
+                    onClick={() => toggleService(service)}
+                    className="flex cursor-pointer items-center gap-3 rounded-xl px-2 -mx-2 py-3.5 transition hover:bg-mist/60 active:bg-mist"
                   >
                     {service.image_url ? (
                       <img
@@ -150,8 +151,11 @@ export default function ServiceSelectionPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setSelected(service)}
-                        className="mt-1 text-[12px] font-medium text-graphite underline underline-offset-2 transition hover:text-ink"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelected(service);
+                        }}
+                        className="mt-1 py-1 text-[12px] font-medium text-graphite underline underline-offset-2 transition hover:text-ink"
                       >
                         View Detail
                       </button>
@@ -161,7 +165,10 @@ export default function ServiceSelectionPage() {
                       role="radio"
                       aria-checked={picked}
                       aria-label={`${picked ? "Deselect" : "Select"} ${service.name}`}
-                      onClick={() => toggleService(service)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleService(service);
+                      }}
                       className={cn(
                         "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-95",
                         picked

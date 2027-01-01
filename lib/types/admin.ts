@@ -152,6 +152,7 @@ export interface Transaction {
   status: string;
   created_at: string;
   updated_at: string;
+  paid_at?: string;
   details: TransactionDetail[];
   products?: TransactionProduct[];
 }

@@ -25,6 +25,10 @@ export default function CashierHeader({
     title = "Beranda";
   } else if (pathname.startsWith("/cashier/order")) {
     title = "Tambah Order";
+  } else if (pathname.startsWith("/cashier/walkin")) {
+    title = "Walk In";
+  } else if (pathname.startsWith("/cashier/product")) {
+    title = "Penjualan Produk";
   } else if (pathname.startsWith("/cashier/pelanggan")) {
     title = "Pelanggan";
   } else if (pathname.startsWith("/cashier/staf")) {

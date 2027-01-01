@@ -25,9 +25,15 @@ import { cn } from "@/lib/utils/cn";
 
 export default function SchedulePage() {
   const router = useRouter();
-  const { state, dispatch, reset } = useBooking();
+  const { state, dispatch, reset, isHydrated } = useBooking();
   const artist = state.artist;
   const services = state.services;
+
+  useEffect(() => {
+    if (isHydrated && (services.length === 0 || !artist)) {
+      router.replace("/book");
+    }
+  }, [isHydrated, services.length, artist, router]);
 
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
@@ -40,8 +46,10 @@ export default function SchedulePage() {
   const [availableDates, setAvailableDates] = useState<string[]>([]);
 
   const [slots, setSlots] = useState<{ time: string; available: boolean }[]>([]);
+  const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotRefreshKey, setSlotRefreshKey] = useState(0);
   const [checking, setChecking] = useState(false);
+  const [checkoutError, setCheckoutError] = useState("");
 
   const totalDuration = sumDurations(services);
 
@@ -58,6 +66,9 @@ export default function SchedulePage() {
 
   useEffect(() => {
     if (!artist || !selectedDate) return;
+    let cancelled = false;
+    setSlotsLoading(true);
+    setSlots([]);
     api<{ data?: { slots?: { time: string; available: boolean }[] } }>("/api/availability/day", {
       query: {
         worker_id: artist.id,
@@ -66,9 +77,24 @@ export default function SchedulePage() {
       },
     })
       .then((data) => {
-        setSlots(data.data?.slots || []);
+        if (!cancelled) {
+          setSlots(data.data?.slots || []);
+        }
       })
-      .catch((err) => console.error(err));
+      .catch((err) => {
+        console.error(err);
+        if (!cancelled) {
+          setSlots([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setSlotsLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [artist, selectedDate, totalDuration, slotRefreshKey]);
 
   if (!artist) {
@@ -110,6 +136,7 @@ export default function SchedulePage() {
   const selectDate = (iso: string) => {
     setSelectedDate(iso);
     setSelectedTime(null);
+    setCheckoutError("");
   };
 
   // slots are now fetched via useEffect
@@ -128,6 +155,7 @@ export default function SchedulePage() {
   const handleCheckout = async () => {
     if (!selectedDate || !selectedTime) return;
     setChecking(true);
+    setCheckoutError("");
 
     try {
       const data = await api<{ data?: { available?: boolean } }>("/api/reservations/check-slot", {
@@ -140,7 +168,7 @@ export default function SchedulePage() {
         },
       });
       if (!data.data?.available) {
-        alert("Maaf, jadwal ini baru saja diambil oleh pelanggan lain. Silakan pilih waktu lain.");
+        setCheckoutError("Maaf, jadwal ini baru saja diambil oleh pelanggan lain. Silakan pilih waktu lain.");
         setChecking(false);
         setSelectedTime(null);
         // Refetch slots in place without losing selected services/artist
@@ -160,7 +188,7 @@ export default function SchedulePage() {
       }
     } catch (err) {
       console.error("Slot check error:", err);
-      alert("Terjadi kesalahan saat memeriksa ketersediaan jadwal.");
+      setCheckoutError("Terjadi kesalahan saat memeriksa ketersediaan jadwal. Silakan coba lagi.");
       setChecking(false);
     }
   };
@@ -272,6 +300,32 @@ export default function SchedulePage() {
               </div>
             </div>
 
+            {checkoutError && (
+              <div
+                role="alert"
+                className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-[12.5px] font-medium text-red-700"
+              >
+                <span>{checkoutError}</span>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutError("")}
+                  className="shrink-0 text-xs font-bold underline"
+                >
+                  Tutup
+                </button>
+              </div>
+            )}
+
+            {slotsLoading ? (
+              <div className="mt-4 rounded-xl border border-line bg-mist/40 px-4 py-6 text-center text-[13px] text-graphite">
+                Memuat slot waktu tersedia...
+              </div>
+            ) : slots.length === 0 ? (
+              <div className="mt-4 rounded-xl border border-line bg-mist/40 px-4 py-6 text-center text-[13px] text-graphite">
+                Tidak ada slot waktu tersedia di tanggal ini. Silakan pilih tanggal lain.
+              </div>
+            ) : (
+            <>
             <div className="mt-3 grid grid-cols-3 gap-2.5">
               {slots.map((slot, index) => {
                 const inBlock =
@@ -285,7 +339,10 @@ export default function SchedulePage() {
                     key={slot.time}
                     type="button"
                     disabled={disabled}
-                    onClick={() => setSelectedTime(slot.time)}
+                    onClick={() => {
+                      setSelectedTime(slot.time);
+                      setCheckoutError("");
+                    }}
                     className={cn(
                       "relative rounded-full py-2.5 text-[13px] font-semibold transition active:scale-95",
                       inBlock
@@ -318,6 +375,8 @@ export default function SchedulePage() {
                 Tap a start time — the full block of{" "}
                 {formatDuration(totalDuration)} will be highlighted.
               </p>
+            )}
+            </>
             )}
           </div>
         ) : null}

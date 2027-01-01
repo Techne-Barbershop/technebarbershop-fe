@@ -92,13 +92,14 @@ export default function ItemSalesView({ startDate, endDate, onOpenDateFilter }: 
       <div className="rounded-lg border border-gray-200 bg-white">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-3 gap-4">
           <h2 className="text-base font-bold text-black">Ringkasan Penjualan</h2>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <span className="text-xs font-semibold text-gray-500">Filter Tanggal:</span>
             <button
+              type="button"
               onClick={onOpenDateFilter}
               className="flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-black transition hover:bg-gray-50"
             >
-              <Icon name="calendar" className="h-4 w-4" />
+              <Icon name="calendar" className="h-4 w-4 shrink-0" />
               {startDate && endDate ? `${startDate} s/d ${endDate}` : (startDate || endDate || "Semua Waktu")}
             </button>
             <button
@@ -106,7 +107,7 @@ export default function ItemSalesView({ startDate, endDate, onOpenDateFilter }: 
               onClick={handleExport}
               className="flex h-9 items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-semibold text-black transition hover:bg-gray-50"
             >
-              <Icon name="download" className="h-4 w-4" />
+              <Icon name="download" className="h-4 w-4 shrink-0" />
               Export
             </button>
           </div>

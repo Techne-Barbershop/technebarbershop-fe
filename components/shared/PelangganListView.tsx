@@ -8,6 +8,7 @@ import { useApiPath } from "@/lib/useApi";
 import type { CustomersResponse } from "@/lib/types/admin";
 import { cn } from "@/lib/utils/cn";
 import { formatDateDDMMYYYY } from "@/lib/utils/format";
+import { getPaginationItems } from "@/lib/utils/pagination";
 
 const ROWS_PER_PAGE = 6;
 
@@ -55,7 +56,7 @@ export default function PelangganListView({ basePath }: { basePath: string }) {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Cari nama, telepon, email..."
+                placeholder="Cari nama atau telepon..."
                 className="h-9 w-56 rounded-lg border border-gray-200 pl-9 pr-3 text-sm outline-none focus:border-gray-400"
               />
             </div>
@@ -72,16 +73,15 @@ export default function PelangganListView({ basePath }: { basePath: string }) {
                 <tr className="text-left text-xs font-bold text-gray-500 uppercase">
                   <th className="px-5 py-4">PELANGGAN</th>
                   <th className="px-5 py-4">ID PELANGGAN</th>
-                  <th className="px-5 py-4">EMAIL</th>
                   <th className="px-5 py-4">NO. TELPON</th>
                   <th className="px-5 py-4">BERGABUNG</th>
-                  <th className="px-5 py-4 text-center">AKSI</th>
+                  <th className="px-5 py-4 text-right">AKSI</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {customers.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-5 py-6 text-center text-sm text-gray-400">Tidak ada pelanggan.</td>
+                    <td colSpan={5} className="px-5 py-6 text-center text-sm text-gray-400">Tidak ada pelanggan.</td>
                   </tr>
                 )}
                 {customers.map((customer) => (
@@ -93,7 +93,6 @@ export default function PelangganListView({ basePath }: { basePath: string }) {
                       </div>
                     </td>
                     <td className="px-5 py-3 font-mono text-xs text-gray-500 whitespace-nowrap">{customer.customer_id}</td>
-                    <td className="px-5 py-3 text-gray-600">{customer.email || "-"}</td>
                     <td className="px-5 py-3 whitespace-nowrap text-gray-600">{customer.phone}</td>
                     <td className="px-5 py-3 whitespace-nowrap text-gray-600">{formatDate(customer.created_at)}</td>
                     <td className="px-5 py-3 text-right">
@@ -125,17 +124,22 @@ export default function PelangganListView({ basePath }: { basePath: string }) {
             >
               <Icon name="chevronLeft" className="h-4 w-4" />
             </button>
-            {Array.from({ length: totalPages }, (_, index) => index + 1).map((number) => (
+            {getPaginationItems(page, totalPages).map((item, index) => (
               <button
-                key={number}
+                key={`${item}-${index}`}
                 type="button"
-                onClick={() => setPage(number)}
+                disabled={typeof item !== "number"}
+                onClick={() => typeof item === "number" && setPage(item)}
                 className={cn(
                   "h-8 w-8 rounded-lg text-xs font-semibold transition",
-                  page === number ? "bg-black text-white" : "border border-gray-300 text-gray-600 hover:bg-gray-50",
+                  page === item
+                    ? "bg-black text-white"
+                    : typeof item === "number"
+                      ? "border border-gray-300 text-gray-600 hover:bg-gray-50"
+                      : "cursor-default text-gray-400",
                 )}
               >
-                {number}
+                {item}
               </button>
             ))}
             <button

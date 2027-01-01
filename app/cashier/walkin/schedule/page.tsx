@@ -124,20 +124,18 @@ function WalkinScheduleContent() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-gray-50 pb-24">
-      <div className="border-b border-gray-200 bg-white px-5 py-4">
-        <div className="flex items-center gap-4">
-          <Link href="/cashier/walkin" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50">
-            <Icon name="arrowLeft" className="h-5 w-5" />
-          </Link>
-          <div>
-            <h1 className="text-xl font-bold text-black">Pilih Jadwal</h1>
-            <p className="text-sm text-gray-500">Pilih capster dan waktu.</p>
-          </div>
+    <div className="pb-24">
+      <div className="mb-4 flex items-center gap-3">
+        <Link href="/cashier/walkin" aria-label="Kembali ke pilih layanan" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:bg-gray-50">
+          <Icon name="arrowLeft" className="h-5 w-5" />
+        </Link>
+        <div>
+          <h1 className="text-xl font-bold text-black">Pilih Jadwal</h1>
+          <p className="text-sm text-gray-500">Pilih capster dan waktu.</p>
         </div>
       </div>
 
-      <div className="px-5 py-4 grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         {/* Kolom 1: Capster */}
         <div className="rounded-xl border border-gray-200 bg-white p-4">
           <div className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Capster</div>

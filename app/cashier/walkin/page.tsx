@@ -52,20 +52,18 @@ export default function WalkinPage() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-gray-50 pb-24">
-      <div className="border-b border-gray-200 bg-white px-5 py-4">
-        <div className="flex items-center gap-4">
-          <Link href="/cashier" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50">
-            <Icon name="arrowLeft" className="h-5 w-5" />
-          </Link>
-          <div>
-            <h1 className="text-xl font-bold text-black">Pilih Layanan</h1>
-            <p className="text-sm text-gray-500">Pilih satu layanan dari setiap kategori.</p>
-          </div>
+    <div className="pb-24">
+      <div className="mb-4 flex items-center gap-3">
+        <Link href="/cashier/order" aria-label="Kembali ke tambah order" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:bg-gray-50">
+          <Icon name="arrowLeft" className="h-5 w-5" />
+        </Link>
+        <div>
+          <h1 className="text-xl font-bold text-black">Pilih Layanan</h1>
+          <p className="text-sm text-gray-500">Pilih satu layanan dari setiap kategori.</p>
         </div>
       </div>
 
-      <div className="flex flex-col px-5 py-4 pb-24">
+      <div className="flex flex-col pb-24">
         {loading && <p className="text-center text-sm text-gray-400 py-10">Memuat layanan...</p>}
         {categories.map((category) => (
           <section key={category.category_id} className="mt-6 first:mt-0">
@@ -83,7 +81,11 @@ export default function WalkinPage() {
               {category.services.map((service) => {
                 const picked = selectedMap[category.category_id] === service.service_id;
                 return (
-                  <div key={service.service_id} className="flex items-center gap-3 px-4 py-3">
+                  <div
+                    key={service.service_id}
+                    onClick={() => toggleService(category.category_id, service.service_id)}
+                    className="flex cursor-pointer items-center gap-3 px-4 py-3.5 transition hover:bg-gray-50 active:bg-gray-100"
+                  >
                     <div className="flex-1 min-w-0">
                       <div className="truncate text-sm font-bold text-black">{service.name}</div>
                       <div className="text-xs text-gray-500">
@@ -96,7 +98,11 @@ export default function WalkinPage() {
                       type="button"
                       role="radio"
                       aria-checked={picked}
-                      onClick={() => toggleService(category.category_id, service.service_id)}
+                      aria-label={`${picked ? "Batalkan" : "Pilih"} ${service.name}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleService(category.category_id, service.service_id);
+                      }}
                       className={cn(
                         "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 transition active:scale-95",
                         picked ? "border-black bg-black text-white" : "border-gray-300 text-transparent",

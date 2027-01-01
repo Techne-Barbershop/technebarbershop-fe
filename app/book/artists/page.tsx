@@ -16,7 +16,7 @@ import { api, resolveImageUrl } from "@/lib/api";
 
 export default function ArtistSelectionPage() {
   const router = useRouter();
-  const { state, dispatch } = useBooking();
+  const { state, dispatch, isHydrated } = useBooking();
   const [query, setQuery] = useState("");
   const [staffList, setStaffList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -24,6 +24,12 @@ export default function ArtistSelectionPage() {
   const [selectedId, setSelectedId] = useState<string | null>(
     state.artist?.id ?? null,
   );
+
+  useEffect(() => {
+    if (isHydrated && state.services.length === 0) {
+      router.replace("/book");
+    }
+  }, [isHydrated, state.services.length, router]);
 
   useEffect(() => {
     api<{ data: { staff: any[] } }>("/api/staff")

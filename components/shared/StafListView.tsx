@@ -76,7 +76,34 @@ export default function StafListView({ mode }: { mode: "admin" | "cashier" }) {
   };
   
   // List State
-  const [dropdownConfig, setDropdownConfig] = useState<{ id: string, type: 'staff' | 'leave', pos: { top: number, right: number } } | null>(null);
+  const [dropdownConfig, setDropdownConfig] = useState<{
+    id: string;
+    type: "staff" | "leave";
+    pos: { top?: number; bottom?: number; right: number };
+  } | null>(null);
+
+  const openActionDropdown = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    id: string,
+    type: "staff" | "leave",
+  ) => {
+    e.stopPropagation();
+    if (dropdownConfig?.id === id && dropdownConfig?.type === type) {
+      setDropdownConfig(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const estimatedMenuHeight = type === "staff" ? 184 : 104;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpward = spaceBelow < estimatedMenuHeight && rect.top > estimatedMenuHeight;
+    setDropdownConfig({
+      id,
+      type,
+      pos: openUpward
+        ? { bottom: window.innerHeight - rect.top + 8, right: window.innerWidth - rect.right }
+        : { top: rect.bottom + 8, right: window.innerWidth - rect.right },
+    });
+  };
 
   useEffect(() => {
     const handleDismiss = () => setDropdownConfig(null);
@@ -359,7 +386,7 @@ export default function StafListView({ mode }: { mode: "admin" | "cashier" }) {
 
       {mainTab === "list" && (
         <div className="space-y-4">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-3">
             <h2 className="text-xl font-bold text-black">Daftar Staf</h2>
             {canEdit && (
               <button onClick={openAddStaff} className="flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-bold text-white transition hover:bg-gray-800">
@@ -412,20 +439,10 @@ export default function StafListView({ mode }: { mode: "admin" | "cashier" }) {
                         </td>
                         <td className="px-5 py-3 text-right relative">
                           <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (dropdownConfig?.id === member.user_id) {
-                                setDropdownConfig(null);
-                                return;
-                              }
-                              const rect = e.currentTarget.getBoundingClientRect();
-                              setDropdownConfig({
-                                id: member.user_id,
-                                type: 'staff',
-                                pos: { top: rect.bottom + 8, right: window.innerWidth - rect.right }
-                              });
-                            }}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-200 hover:text-black"
+                            type="button"
+                            aria-label={`Aksi untuk ${member.name}`}
+                            onClick={(e) => openActionDropdown(e, member.user_id, "staff")}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-200 hover:text-black"
                           >
                             <Icon name="moreVertical" className="h-5 w-5" />
                           </button>
@@ -524,7 +541,7 @@ export default function StafListView({ mode }: { mode: "admin" | "cashier" }) {
 
       {mainTab === "leaves" && (
         <div className="space-y-4">
-          <div className="flex justify-between items-center">
+          <div className="flex flex-wrap justify-between items-center gap-3">
             <h2 className="text-xl font-bold text-black">Daftar Libur Khusus</h2>
             {canEdit && (
               <button onClick={openAddLeave} className="flex items-center gap-2 rounded-lg bg-black px-4 py-2 text-sm font-bold text-white transition hover:bg-gray-800">
@@ -595,20 +612,10 @@ export default function StafListView({ mode }: { mode: "admin" | "cashier" }) {
                         {canEdit && (
                           <td className="px-5 py-3 text-right relative">
                             <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (dropdownConfig?.id === leave.leave_id) {
-                                  setDropdownConfig(null);
-                                  return;
-                                }
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                setDropdownConfig({
-                                  id: leave.leave_id,
-                                  type: 'leave',
-                                  pos: { top: rect.bottom + 8, right: window.innerWidth - rect.right }
-                                });
-                              }}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-200 hover:text-black"
+                              type="button"
+                              aria-label={`Aksi libur ${leave.name}`}
+                              onClick={(e) => openActionDropdown(e, leave.leave_id, "leave")}
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-200 hover:text-black"
                             >
                               <Icon name="moreVertical" className="h-5 w-5" />
                             </button>
@@ -634,7 +641,7 @@ export default function StafListView({ mode }: { mode: "admin" | "cashier" }) {
         <form onSubmit={handleSaveStaff} className="space-y-4">
           <div className={cn("space-y-4", staffFormTab !== "info" && "hidden")}>
             <ImageUpload value={formData.image_url} onChange={(url) => setFormData({ ...formData, image_url: url })} aspectRatio={16/9} label="Foto Profil" />
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-gray-600">Nama Lengkap</label>
                 <input required type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-black outline-none transition focus:border-black" />
@@ -648,7 +655,7 @@ export default function StafListView({ mode }: { mode: "admin" | "cashier" }) {
               <label className="text-xs font-semibold text-gray-600">Email</label>
               <input required type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-black outline-none transition focus:border-black" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-gray-600">Role / Peran</label>
                 <select value={formData.role} onChange={(e) => setFormData({ ...formData, role: e.target.value })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-black outline-none transition focus:border-black bg-white">
@@ -819,8 +826,12 @@ export default function StafListView({ mode }: { mode: "admin" | "cashier" }) {
       {/* Dropdown Menu */}
       {dropdownConfig && (
         <div 
-          className="fixed z-50 w-36 rounded-lg border border-gray-200 bg-white p-1 shadow-lg"
-          style={{ top: dropdownConfig.pos.top, right: dropdownConfig.pos.right }}
+          className="fixed z-50 w-40 rounded-lg border border-gray-200 bg-white p-1 shadow-lg"
+          style={{
+            ...(dropdownConfig.pos.top !== undefined ? { top: dropdownConfig.pos.top } : {}),
+            ...(dropdownConfig.pos.bottom !== undefined ? { bottom: dropdownConfig.pos.bottom } : {}),
+            right: dropdownConfig.pos.right,
+          }}
           onClick={(e) => e.stopPropagation()}
         >
           {dropdownConfig.type === 'staff' && (() => {

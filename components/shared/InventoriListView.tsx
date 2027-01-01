@@ -21,7 +21,10 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [isCreateMode, setIsCreateMode] = useState(false);
-  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [dropdownConfig, setDropdownConfig] = useState<{
+    id: string;
+    pos: { top?: number; bottom?: number; right: number };
+  } | null>(null);
   const [editForm, setEditForm] = useState({ name: "", price: "", current_stock: 0, image_url: "" });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -30,21 +33,43 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
   const products = data?.data.products ?? [];
 
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      const target = event.target as HTMLElement | null;
-      if (!target?.closest("[data-dropdown-root]")) {
-        setOpenDropdownId(null);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    const handleDismiss = () => setDropdownConfig(null);
+    window.addEventListener("click", handleDismiss);
+    window.addEventListener("scroll", handleDismiss, true);
+    window.addEventListener("resize", handleDismiss);
+    return () => {
+      window.removeEventListener("click", handleDismiss);
+      window.removeEventListener("scroll", handleDismiss, true);
+      window.removeEventListener("resize", handleDismiss);
+    };
   }, []);
+
+  const openActionDropdown = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    productId: string,
+  ) => {
+    e.stopPropagation();
+    if (dropdownConfig?.id === productId) {
+      setDropdownConfig(null);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const estimatedMenuHeight = canEdit ? 148 : 56;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const openUpward = spaceBelow < estimatedMenuHeight && rect.top > estimatedMenuHeight;
+    setDropdownConfig({
+      id: productId,
+      pos: openUpward
+        ? { bottom: window.innerHeight - rect.top + 8, right: window.innerWidth - rect.right }
+        : { top: rect.bottom + 8, right: window.innerWidth - rect.right },
+    });
+  };
 
   const openDetail = (product: Product) => {
     setSelectedProduct(product);
     setIsEditMode(false);
     setIsCreateMode(false);
-    setOpenDropdownId(null);
+    setDropdownConfig(null);
   };
 
   const openCreate = () => {
@@ -52,7 +77,7 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
     setEditForm({ name: "", price: "", current_stock: 0, image_url: "" });
     setIsCreateMode(true);
     setIsEditMode(false);
-    setOpenDropdownId(null);
+    setDropdownConfig(null);
     setFormError("");
   };
 
@@ -61,7 +86,7 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
     setEditForm({ name: product.name, price: product.price, current_stock: product.current_stock, image_url: product.image_url || "" });
     setIsEditMode(true);
     setIsCreateMode(false);
-    setOpenDropdownId(null);
+    setDropdownConfig(null);
     setFormError("");
   };
 
@@ -69,7 +94,7 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
     if (!window.confirm("Hapus produk ini?")) return;
     try {
       await api(`/api/admin/products/${id}`, { method: "DELETE" });
-      setOpenDropdownId(null);
+      setDropdownConfig(null);
       refetch();
     } catch (err) {
       window.alert(err instanceof Error ? err.message : "Gagal menghapus produk");
@@ -92,13 +117,17 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
           },
         });
       } else {
+        const nextStock = Number(editForm.current_stock);
+        const stockChanged = nextStock !== selectedProduct!.current_stock;
         await api(`/api/admin/products/${selectedProduct!.product_id}`, {
           method: "PUT",
           body: {
             name: editForm.name,
-            current_stock: Number(editForm.current_stock),
             price: editForm.price,
             image_url: editForm.image_url,
+            ...(stockChanged
+              ? { current_stock: nextStock, expected_stock: selectedProduct!.current_stock }
+              : {}),
           },
         });
       }
@@ -140,7 +169,7 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
         {loading && <p className="px-5 py-6 text-sm text-gray-400">Memuat data...</p>}
         {error && <p className="px-5 py-6 text-sm text-red-500">{error}</p>}
         {!loading && !error && (
-          <div className="overflow-x-auto pb-32">
+          <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-sm">
               <thead className="border-b border-gray-100 bg-gray-50/50">
                 <tr className="text-left text-xs font-bold uppercase text-gray-500">
@@ -174,46 +203,15 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
                     <td className="px-5 py-3 font-mono text-xs text-gray-500 whitespace-nowrap">{item.product_id}</td>
                     <td className="px-5 py-3 text-right font-medium text-black whitespace-nowrap">{formatRupiah(item.price)}</td>
                     <td className="px-5 py-3 text-right font-medium text-gray-600 whitespace-nowrap">{item.current_stock}</td>
-                    <td className="px-5 py-3 text-center relative whitespace-nowrap" data-dropdown-root>
+                    <td className="px-5 py-3 text-center whitespace-nowrap">
                       <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setOpenDropdownId(openDropdownId === item.product_id ? null : item.product_id);
-                        }}
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-black"
+                        type="button"
+                        aria-label={`Aksi untuk ${item.name}`}
+                        onClick={(e) => openActionDropdown(e, item.product_id)}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-gray-100 hover:text-black"
                       >
                         <Icon name="moreVertical" className="h-5 w-5" />
                       </button>
-
-                      {openDropdownId === item.product_id && (
-                        <div className="absolute right-8 top-10 z-50 w-36 rounded-xl border border-gray-200 bg-white p-1 shadow-lg">
-                          <button
-                            onClick={() => openDetail(item)}
-                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:text-black"
-                          >
-                            <Icon name="info" className="h-4 w-4" />
-                            Lihat Detail
-                          </button>
-                          {canEdit && (
-                            <>
-                              <button
-                                onClick={() => openEdit(item)}
-                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:text-black"
-                              >
-                                <Icon name="edit" className="h-4 w-4" />
-                                Edit
-                              </button>
-                              <button
-                                onClick={() => handleDelete(item.product_id)}
-                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50"
-                              >
-                                <Icon name="trash" className="h-4 w-4" />
-                                Hapus
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      )}
                     </td>
                   </tr>
                 ))}
@@ -222,6 +220,51 @@ export default function InventoriListView({ mode }: { mode: "admin" | "cashier" 
           </div>
         )}
       </div>
+
+      {dropdownConfig && (() => {
+        const item = products.find((p) => p.product_id === dropdownConfig.id);
+        if (!item) return null;
+        return (
+          <div
+            className="fixed z-50 w-40 rounded-xl border border-gray-200 bg-white p-1 shadow-lg"
+            style={{
+              ...(dropdownConfig.pos.top !== undefined ? { top: dropdownConfig.pos.top } : {}),
+              ...(dropdownConfig.pos.bottom !== undefined ? { bottom: dropdownConfig.pos.bottom } : {}),
+              right: dropdownConfig.pos.right,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => openDetail(item)}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:text-black"
+            >
+              <Icon name="info" className="h-4 w-4" />
+              Lihat Detail
+            </button>
+            {canEdit && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => openEdit(item)}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-gray-700 hover:bg-gray-50 hover:text-black"
+                >
+                  <Icon name="edit" className="h-4 w-4" />
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(item.product_id)}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-semibold text-red-600 hover:bg-red-50"
+                >
+                  <Icon name="trash" className="h-4 w-4" />
+                  Hapus
+                </button>
+              </>
+            )}
+          </div>
+        );
+      })()}
 
       <Modal isOpen={!!selectedProduct || isCreateMode} onClose={closeModal} title={isCreateMode ? "Tambah Produk" : isEditMode ? "Edit Produk" : "Detail Produk"}>
         {(selectedProduct || isCreateMode) && (

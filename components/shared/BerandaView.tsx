@@ -43,8 +43,16 @@ function formatDate(dateString: string) {
 
 const STATUS_LABELS: Record<string, string> = {
   BOOKED: "BOOKED",
+  PENDING_PAYMENT: "PENDING PAYMENT",
   COMPLETED: "COMPLETED",
   CANCELLED: "CANCELLED",
+};
+
+const STATUS_BADGE_CLASSES: Record<string, string> = {
+  COMPLETED: "bg-green-100 text-green-700",
+  BOOKED: "bg-blue-100 text-blue-700",
+  PENDING_PAYMENT: "bg-amber-50 text-amber-800",
+  CANCELLED: "bg-red-50 text-red-700",
 };
 
 interface MergedTransaction {
@@ -85,7 +93,7 @@ export default function BerandaView({ mode }: { mode: "admin" | "cashier" }) {
 
     Promise.all([
       api<{ data: { transactions: any[] } }>("/api/admin/transactions", { query: { start_date: startDate, end_date: today, page: 1, page_size: 1000 } }),
-      api<{ data: { sales: any[] } }>("/api/admin/product-sales", { query: { start_date: startDate, end_date: today, page: 1, page_size: 100 } })
+      api<{ data: { sales: any[] } }>("/api/admin/product-sales", { query: { start_date: startDate, end_date: today, page: 1, page_size: 1000, include_bundled: "false", status: "SETTLEMENT" } })
     ])
       .then(([txRes, psRes]) => {
         setTxError(null);
@@ -97,8 +105,9 @@ export default function BerandaView({ mode }: { mode: "admin" | "cashier" }) {
         const merged: MergedTransaction[] = [];
 
         for (const tx of txs) {
-          if ((tx.status === "PAID" || tx.status === "COMPLETED" || tx.status === "SETTLEMENT") && tx.updated_at) {
-            const txDate = toJakartaDateKey(tx.updated_at);
+          const txTimestamp = tx.paid_at || tx.updated_at;
+          if ((tx.status === "PAID" || tx.status === "COMPLETED" || tx.status === "SETTLEMENT") && txTimestamp) {
+            const txDate = toJakartaDateKey(txTimestamp);
             const dayIndex = txDate ? newChartData.findIndex(d => d.date === txDate) : -1;
             if (dayIndex !== -1) {
               newChartData[dayIndex].revenue += Number(tx.total_price) || 0;
@@ -109,7 +118,7 @@ export default function BerandaView({ mode }: { mode: "admin" | "cashier" }) {
             title: tx.customer_name || tx.customer_id,
             subtitle: "Jasa/Layanan",
             total_price: tx.total_price,
-            date: tx.updated_at,
+            date: txTimestamp,
             status: tx.status,
             is_product: false,
           });
@@ -237,11 +246,7 @@ export default function BerandaView({ mode }: { mode: "admin" | "cashier" }) {
                 <td className="px-5 py-3 font-semibold text-black">{booking.capster_name || booking.capster_id}</td>
                 <td className="px-5 py-3 text-gray-600">{booking.start_time} - {addMinutes(booking.start_time, booking.duration_minutes || 0)}</td>
                 <td className="px-5 py-3 text-center font-semibold text-black">
-                  <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-medium ${
-                    booking.status === "COMPLETED" ? "bg-green-100 text-green-700" :
-                    booking.status === "BOOKED" ? "bg-blue-100 text-blue-700" :
-                    "bg-gray-100 text-gray-700"
-                  }`}>
+                  <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-medium ${STATUS_BADGE_CLASSES[booking.status] ?? "bg-gray-100 text-gray-700"}`}>
                     {STATUS_LABELS[booking.status] || booking.status}
                   </span>
                 </td>
@@ -303,7 +308,10 @@ export default function BerandaView({ mode }: { mode: "admin" | "cashier" }) {
                     return (
                       <div key={index} className="group relative z-10 flex h-full flex-1 flex-col items-center justify-end">
                         {/* Tooltip Popup */}
-                        <div className="pointer-events-none absolute -top-14 z-50 flex flex-col items-center opacity-0 transition-opacity group-hover:opacity-100">
+                        <div
+                          className="pointer-events-none absolute z-50 flex flex-col items-center opacity-0 transition-opacity group-hover:opacity-100"
+                          style={{ bottom: `calc(${Math.max(heightPercentage, 4)}% + 8px)` }}
+                        >
                           <div className="whitespace-nowrap rounded-lg bg-black px-3 py-2 text-center text-xs text-white shadow-xl">
                             <div className="font-bold">{fullDateLabel}</div>
                             <div className="mt-1 font-medium">{formatRupiah(data.revenue.toString())}</div>

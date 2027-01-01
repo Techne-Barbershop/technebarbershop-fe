@@ -36,11 +36,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Advisory for now: the repo currently has critical/high advisories (next,
-      # sharp, nanoid, zod). Flip `continue-on-error` to false once dependencies
-      # are upgraded so the gate blocks merges carrying a high/critical CVE.
       - name: Dependency audit (runtime)
-        continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
 
   secret-scan:

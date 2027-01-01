@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import BackButton from "@/components/BackButton";
 import BottomBar from "@/components/BottomBar";
@@ -15,7 +15,7 @@ import type { PaymentMethodId } from "@/lib/types";
 
 export default function PaymentMethodPage() {
   const router = useRouter();
-  const { state, dispatch, reset } = useBooking();
+  const { state, dispatch, reset, isHydrated } = useBooking();
   const [selectedId, setSelectedId] = useState<PaymentMethodId | "counter" | null>(
     state.paymentMethod?.id ?? null,
   );
@@ -24,6 +24,18 @@ export default function PaymentMethodPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [counterDone, setCounterDone] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [needsReauth, setNeedsReauth] = useState(false);
+
+  useEffect(() => {
+    if (
+      isHydrated &&
+      !counterDone &&
+      (state.services.length === 0 || !state.artist || !state.date || !state.time || !state.user)
+    ) {
+      router.replace("/book");
+    }
+  }, [isHydrated, counterDone, state.services.length, state.artist, state.date, state.time, state.user, router]);
 
   const parseErrorMessage = async (res: Response, fallback: string) => {
     const text = await res.text();
@@ -39,14 +51,29 @@ export default function PaymentMethodPage() {
   const handleContinue = async () => {
     if (!selectedId || submitting) return;
     setSubmitting(true);
+    setSubmitError("");
+    setNeedsReauth(false);
 
     const token = localStorage.getItem("customer_token");
     if (!token) {
-      dispatch({ type: "SET_USER", payload: null });
-      alert("Sesi Anda telah berakhir. Silakan verifikasi nomor telepon kembali.");
+      setSubmitError("Sesi Anda telah berakhir. Silakan verifikasi nomor telepon kembali.");
+      setNeedsReauth(true);
       setSubmitting(false);
-      router.push("/book/details");
       return;
+    }
+
+    // BUG-05: If returning from /book/payment/instructions with an unpaid PENDING_PAYMENT reservation,
+    // cancel it first so it neither blocks the customer's own slot nor hits the 1-pending-QRIS quota.
+    if (state.reservationId) {
+      try {
+        await fetch(`${API_URL}/api/reservations/${state.reservationId}/cancel`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // best-effort: may already be expired/cancelled
+      }
+      dispatch({ type: "CLEAR_RESERVATION" });
     }
 
     if (selectedId === "counter") {
@@ -70,10 +97,9 @@ export default function PaymentMethodPage() {
 
         if (res.status === 401) {
           localStorage.removeItem("customer_token");
-          dispatch({ type: "SET_USER", payload: null });
-          alert("Sesi Anda tidak valid atau telah berakhir. Silakan verifikasi nomor telepon kembali.");
+          setSubmitError("Sesi Anda tidak valid atau telah berakhir. Silakan verifikasi nomor telepon kembali.");
+          setNeedsReauth(true);
           setSubmitting(false);
-          router.push("/book/details");
           return;
         }
 
@@ -83,8 +109,8 @@ export default function PaymentMethodPage() {
         }
 
         setCounterDone(true);
-      } catch (err: any) {
-        alert(err.message);
+      } catch (err: unknown) {
+        setSubmitError(err instanceof Error ? err.message : "Gagal membuat reservasi.");
         setSubmitting(false);
       }
       return;
@@ -115,10 +141,9 @@ export default function PaymentMethodPage() {
 
       if (res.status === 401) {
         localStorage.removeItem("customer_token");
-        dispatch({ type: "SET_USER", payload: null });
-        alert("Sesi Anda tidak valid atau telah berakhir. Silakan verifikasi nomor telepon kembali.");
+        setSubmitError("Sesi Anda tidak valid atau telah berakhir. Silakan verifikasi nomor telepon kembali.");
+        setNeedsReauth(true);
         setSubmitting(false);
-        router.push("/book/details");
         return;
       }
 
@@ -146,10 +171,9 @@ export default function PaymentMethodPage() {
 
       dispatch({ type: "SET_PAYMENT", payload: method });
       router.push("/book/payment/instructions");
-    } catch (err: any) {
-      alert(err.message);
+    } catch (err: unknown) {
+      setSubmitError(err instanceof Error ? err.message : "Gagal membuat reservasi.");
       setSubmitting(false);
-      router.push("/book/schedule");
     }
   };
 
@@ -189,6 +213,44 @@ export default function PaymentMethodPage() {
           </p>
         </div>
       </div>
+
+      {submitError && (
+        <div
+          role="alert"
+          className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] font-medium text-red-700"
+        >
+          <p>{submitError}</p>
+          <div className="mt-2 flex flex-wrap gap-3">
+            {needsReauth ? (
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch({ type: "SET_USER", payload: null });
+                  router.push("/book/details");
+                }}
+                className="text-xs font-bold text-red-800 underline"
+              >
+                Verifikasi Nomor Telepon
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => router.push("/book/schedule")}
+                className="text-xs font-bold text-red-800 underline"
+              >
+                Pilih Jadwal Lain
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSubmitError("")}
+              className="text-xs font-semibold text-red-600 underline"
+            >
+              Tutup
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mt-6 flex flex-col gap-3">
         <button

@@ -15,8 +15,23 @@ const TITLES: Record<string, string> = {
   "/admin/layanan/baru": "Layanan Baru",
   "/admin/inventori": "Inventori",
   "/admin/inventori/baru": "Tambah Produk",
-  "/admin/analytics/payments": "Ringkasan pembayaran",
+  "/admin/analytics/payments": "Ringkasan Pembayaran",
 };
+
+function resolveAdminTitle(pathname: string): string {
+  if (TITLES[pathname]) return TITLES[pathname];
+  if (pathname.startsWith("/admin/pelanggan/") && pathname.endsWith("/detail")) {
+    return "Detail Pelanggan";
+  }
+  if (pathname.startsWith("/admin/staf/") && pathname.endsWith("/performa")) {
+    return "Performa Capster";
+  }
+  if (pathname.startsWith("/admin/pelanggan")) return "Pelanggan";
+  if (pathname.startsWith("/admin/staf")) return "Staf";
+  if (pathname.startsWith("/admin/layanan")) return "Layanan";
+  if (pathname.startsWith("/admin/inventori")) return "Inventori";
+  return "Admin";
+}
 
 export default function AdminHeader({
   onMenuClick,
@@ -26,7 +41,7 @@ export default function AdminHeader({
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
-  const title = TITLES[pathname] ?? "Admin";
+  const title = resolveAdminTitle(pathname);
 
   const handleLogout = () => {
     logout();

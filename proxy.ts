@@ -33,6 +33,7 @@ export async function proxy(request: NextRequest) {
     // 2. Verifikasi token JWT menggunakan jose (jalan di Edge Runtime)
     const { payload } = await jwtVerify(token, secretKey, {
       algorithms: ['HS256'],
+      issuer: 'techne-a-barbershop-access',
     });
     const role = (payload.role as string)?.toUpperCase();
 

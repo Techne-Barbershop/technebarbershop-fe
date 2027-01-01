@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { api } from "@/lib/api";
 import { useApiPath } from "@/lib/useApi";
 import type {
   WorkerReservation,
@@ -10,8 +9,9 @@ import type {
 } from "@/lib/types/admin";
 import { Icon } from "@/components/icons";
 import { cn } from "@/lib/utils/cn";
-import { PrimaryButton, SecondaryButton } from "@/components/Buttons";
+import { SecondaryButton } from "@/components/Buttons";
 import { formatDuration, formatPrice, formatDateDDMMYYYY } from "@/lib/utils/format";
+import { formatHourLabel, getCalendarBounds, getReservationBlockMetrics } from "@/lib/utils/calendar";
 
 const TABS: { id: WorkerReservationStatus; label: string }[] = [
   { id: "BOOKED", label: "Booked" },
@@ -33,11 +33,6 @@ function toISODate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function getMinutesSince10(time: string) {
-  const [hh, mm] = time.split(":").map(Number);
-  return (hh - 10) * 60 + mm;
-}
-
 export default function WorkerDashboardPage() {
   const [viewMode, setViewMode] = useState<"list" | "calendar">("list");
   const [calendarMode, setCalendarMode] = useState<"day" | "week">("day");
@@ -48,7 +43,6 @@ export default function WorkerDashboardPage() {
   const [selectedRes, setSelectedRes] = useState<WorkerReservation | null>(
     null,
   );
-  const [updating, setUpdating] = useState(false);
 
   const startOfWeek = useMemo(() => {
     const d = new Date(`${selectedDate}T00:00:00`);
@@ -93,11 +87,17 @@ export default function WorkerDashboardPage() {
   );
 
   const calendarReservations = useMemo(() => {
-    if (calendarMode === "day") {
-      return reservations.filter((res) => res.booking_date === selectedDate);
-    }
-    return reservations.filter((res) => weekDates.includes(res.booking_date));
+    const inRange =
+      calendarMode === "day"
+        ? reservations.filter((res) => res.booking_date === selectedDate)
+        : reservations.filter((res) => weekDates.includes(res.booking_date));
+    return inRange.filter((res) => res.status !== "CANCELLED");
   }, [reservations, selectedDate, calendarMode, weekDates]);
+
+  const { startHour, hourCount } = useMemo(
+    () => getCalendarBounds(calendarReservations),
+    [calendarReservations],
+  );
 
   const changeDate = (days: number) => {
     const d = new Date(`${selectedDate}T00:00:00`);
@@ -109,7 +109,7 @@ export default function WorkerDashboardPage() {
 
   return (
     <div className="flex flex-col pb-20">
-      <div className="sticky top-16 z-40 border-b border-line bg-paper/95 px-5 py-4 backdrop-blur-sm">
+      <div className="sticky top-16 z-20 border-b border-line bg-paper/95 px-5 py-4 backdrop-blur-sm">
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-[20px] font-bold text-ink">My Schedule</h1>
 
@@ -269,6 +269,7 @@ export default function WorkerDashboardPage() {
                     className={cn(
                       "flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider",
                       res.status === "BOOKED" && "bg-mist text-ink",
+                      res.status === "PENDING_PAYMENT" && "bg-amber-50 border border-amber-200 text-amber-800",
                       res.status === "COMPLETED" && "bg-ink text-paper",
                       res.status === "CANCELLED" &&
                         "border border-line text-smoke",
@@ -294,7 +295,7 @@ export default function WorkerDashboardPage() {
 
       {!loading && !error && viewMode === "calendar" && (
         <div className="relative mt-4 flex overflow-x-auto px-5 no-scrollbar">
-          <div className="min-w-[600px] flex-1 pb-10 pt-4">
+          <div className={cn("flex-1 pb-10 pt-4", calendarMode === "week" && "min-w-[600px]")}>
             {calendarMode === "week" && (
               <div className="flex ml-14 mb-2 border-b border-line pb-2">
                 {weekDates.map((date) => {
@@ -321,19 +322,19 @@ export default function WorkerDashboardPage() {
 
             <div className="relative flex">
               <div className="w-14 shrink-0 flex flex-col border-r border-line">
-                {Array.from({ length: 12 }).map((_, i) => (
+                {Array.from({ length: hourCount }).map((_, i) => (
                   <div
                     key={i}
                     className="relative text-[11px] font-semibold text-graphite pr-2 text-right"
                     style={{ height: HOUR_HEIGHT }}
                   >
-                    <span className="relative -top-2.5">{10 + i}:00</span>
+                    <span className="relative -top-2.5">{formatHourLabel(startHour + i)}</span>
                   </div>
                 ))}
               </div>
 
               <div className="absolute inset-0 ml-14 pointer-events-none">
-                {Array.from({ length: 12 }).map((_, i) => (
+                {Array.from({ length: hourCount }).map((_, i) => (
                   <div
                     key={i}
                     className="absolute w-full border-t border-line"
@@ -358,19 +359,17 @@ export default function WorkerDashboardPage() {
                     <div
                       key={colDate}
                       className="relative flex-1 border-r border-line/30 last:border-0"
-                      style={{ height: 11 * HOUR_HEIGHT }}
+                      style={{ height: hourCount * HOUR_HEIGHT }}
                     >
                       {calendarReservations
                         .filter((res) => res.booking_date === colDate)
                         .map((res) => {
-                          const top =
-                            (getMinutesSince10(res.start_time) / 60) *
-                            HOUR_HEIGHT;
-                          const displayDuration = Math.max(
-                            res.duration_minutes,
-                            15,
+                          const { top, height } = getReservationBlockMetrics(
+                            res,
+                            startHour,
+                            HOUR_HEIGHT,
+                            35,
                           );
-                          const height = (displayDuration / 60) * HOUR_HEIGHT;
                           return (
                             <div
                               key={res.reservation_id}
@@ -379,6 +378,8 @@ export default function WorkerDashboardPage() {
                                 "absolute inset-x-1 rounded-md p-2 text-left transition active:scale-[0.98] cursor-pointer overflow-hidden border",
                                 res.status === "BOOKED" &&
                                   "bg-mist border-ink/20 text-ink",
+                                res.status === "PENDING_PAYMENT" &&
+                                  "bg-amber-50 border-amber-300 text-amber-900",
                                 res.status === "COMPLETED" &&
                                   "bg-ink border-ink text-paper",
                                 res.status === "CANCELLED" &&
@@ -414,25 +415,36 @@ export default function WorkerDashboardPage() {
           />
           <div className="animate-fade-in relative flex max-h-[85dvh] w-full max-w-sm flex-col rounded-3xl bg-paper shadow-xl overflow-hidden">
             <div className="no-scrollbar flex-1 overflow-y-auto px-6 pt-6 pb-6">
-              <div className="mt-6">
-                <div className="flex items-center justify-between mb-2">
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-2">
                   <h2 className="text-[22px] font-bold text-ink">
                     Reservation Detail
                   </h2>
-                  <div
-                    className={cn(
-                      "flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider",
-                      selectedRes.status === "BOOKED" && "bg-mist text-ink",
-                      selectedRes.status === "COMPLETED" && "bg-ink text-paper",
-                      selectedRes.status === "CANCELLED" &&
-                        "border border-line text-smoke",
-                    )}
-                  >
-                    {STATUS_LABELS[selectedRes.status]}
+                  <div className="flex items-center gap-2">
+                    <div
+                      className={cn(
+                        "flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider",
+                        selectedRes.status === "BOOKED" && "bg-mist text-ink",
+                        selectedRes.status === "PENDING_PAYMENT" && "bg-amber-50 border border-amber-200 text-amber-800",
+                        selectedRes.status === "COMPLETED" && "bg-ink text-paper",
+                        selectedRes.status === "CANCELLED" &&
+                          "border border-line text-smoke",
+                      )}
+                    >
+                      {STATUS_LABELS[selectedRes.status]}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Tutup"
+                      onClick={() => setSelectedRes(null)}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-mist text-graphite transition hover:bg-fog"
+                    >
+                      <Icon name="close" className="h-4 w-4" />
+                    </button>
                   </div>
                 </div>
 
-                <div className="mt-6 space-y-5 border-t border-line pt-5">
+                <div className="mt-5 space-y-5 border-t border-line pt-5">
                   <div>
                     <div className="text-[11px] font-bold tracking-widest text-graphite uppercase mb-1">
                       Customer
@@ -470,7 +482,7 @@ export default function WorkerDashboardPage() {
                     <div className="text-[15px] font-semibold text-ink">
                       {selectedRes.service_names}
                     </div>
-                    <div className="text-[13px] text-graphite mt-0.5 ml-6">
+                    <div className="text-[13px] text-graphite mt-0.5">
                       {formatPrice(Number(selectedRes.service_total))}
                     </div>
                   </div>

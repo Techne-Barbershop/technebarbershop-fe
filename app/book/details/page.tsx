@@ -35,7 +35,13 @@ function validate(values: FormValues): Errors {
 
 export default function UserDetailsPage() {
   const router = useRouter();
-  const { state, dispatch } = useBooking();
+  const { state, dispatch, isHydrated } = useBooking();
+
+  useEffect(() => {
+    if (isHydrated && (state.services.length === 0 || !state.artist || !state.date || !state.time)) {
+      router.replace("/book");
+    }
+  }, [isHydrated, state.services.length, state.artist, state.date, state.time, router]);
 
   const [values, setValues] = useState<FormValues>({
     name: state.user?.name ?? "",
@@ -243,11 +249,11 @@ export default function UserDetailsPage() {
                 onChange={(event) => setField(field.key, event.target.value)}
                 className={cn(
                   "mt-1.5 h-13 w-full rounded-xl border bg-paper px-4 text-[14.5px] text-ink outline-none placeholder:text-smoke transition focus:border-ink",
-                  hasError ? "border-ink" : "border-line",
+                  hasError ? "border-red-500 focus:border-red-600" : "border-line",
                 )}
               />
               {hasError ? (
-                <p className="mt-1.5 text-[12px] text-graphite italic">
+                <p role="alert" className="mt-1.5 text-[12px] font-medium text-red-600">
                   {errors[field.key]}
                 </p>
               ) : null}

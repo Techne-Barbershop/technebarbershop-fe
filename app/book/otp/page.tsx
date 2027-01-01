@@ -11,17 +11,18 @@ import { cn } from "@/lib/utils/cn";
 
 export default function OTPVerificationPage() {
   const router = useRouter();
-  const { state, dispatch } = useBooking();
+  const { state, dispatch, isHydrated } = useBooking();
   const [otp, setOtp] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(60);
 
   useEffect(() => {
+    if (!isHydrated) return;
     if (!state.user || !state.user.phone) {
       router.push("/book/details");
     }
-  }, [state.user, router]);
+  }, [isHydrated, state.user, router]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -115,11 +116,11 @@ export default function OTPVerificationPage() {
             onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
             className={cn(
               "mt-1.5 h-13 w-full rounded-xl border bg-paper px-4 text-center text-[20px] tracking-[0.5em] text-ink outline-none transition focus:border-ink placeholder:tracking-normal placeholder:text-smoke",
-              error ? "border-ink" : "border-line"
+              error ? "border-red-500 focus:border-red-600" : "border-line"
             )}
           />
           {error && (
-            <p className="mt-1.5 text-[12px] text-graphite italic">{error}</p>
+            <p role="alert" className="mt-1.5 text-[12px] font-medium text-red-600">{error}</p>
           )}
         </div>
 

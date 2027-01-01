@@ -9,7 +9,7 @@ import { api, unwrap } from "@/lib/api";
 import { useApiPath } from "@/lib/useApi";
 import type { Transaction, TransactionsResponse } from "@/lib/types/admin";
 import { cn } from "@/lib/utils/cn";
-import { addMinutes, formatDateDDMMYYYY, formatDateTimeDDMMYYYY } from "@/lib/utils/format";
+import { addMinutes, formatDateTimeDDMMYYYY } from "@/lib/utils/format";
 
 interface ProductSale {
   id: string;
@@ -22,6 +22,7 @@ interface ProductSale {
   cashier_id: string;
   cashier_name: string;
   sale_date: string;
+  source?: string;
 }
 
 function formatRupiah(value: string | number): string {
@@ -32,10 +33,6 @@ function formatRupiah(value: string | number): string {
 
 function formatDateTime(dateString: string) {
   return formatDateTimeDDMMYYYY(new Date(dateString));
-}
-
-function formatDate(dateString: string) {
-  return formatDateDDMMYYYY(new Date(dateString));
 }
 
 function getPaginationArray(currentPage: number, totalPages: number) {
@@ -75,18 +72,17 @@ export default function PenjualanPage() {
   const [detailLoading, setDetailLoading] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
-  const [currentServicePage, setCurrentServicePage] = useState(1);
   const [currentProductPage, setCurrentProductPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
 
-  const { data, loading, error, refetch } = useApiPath<{ data: TransactionsResponse }>("/api/admin/transactions", {
+  const { data, loading, error } = useApiPath<{ data: TransactionsResponse }>("/api/admin/transactions", {
     page: currentPage,
     page_size: ITEMS_PER_PAGE,
     ...(startDate ? { start_date: startDate } : {}),
     ...(endDate ? { end_date: endDate } : {}),
   });
 
-  const transactions = data?.data.transactions ?? [];
+  const transactions = useMemo(() => data?.data.transactions ?? [], [data]);
   const transactionsSummary = data?.data.summary;
 
   const { data: productSalesData, loading: productLoading, error: productError } = useApiPath<{ data: { sales: ProductSale[], summary?: any } }>("/api/admin/product-sales", {
@@ -153,7 +149,6 @@ export default function PenjualanPage() {
             onClick={() => {
               setActiveTab(tab);
               setCurrentPage(1);
-              setCurrentServicePage(1);
               setCurrentProductPage(1);
             }}
             className={cn(
@@ -281,28 +276,47 @@ export default function PenjualanPage() {
                   </table>
                   </div>
                   {totalPages > 1 && (
-                    <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3">
-                      <span className="text-sm text-gray-500">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-5 py-3">
+                      <span className="text-xs sm:text-sm text-gray-500">
                         Menampilkan {totalTransactionItems === 0 ? 0 : ((currentPage - 1) * ITEMS_PER_PAGE) + 1} - {Math.min(currentPage * ITEMS_PER_PAGE, totalTransactionItems)} dari {totalTransactionItems}
                       </span>
                       <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label="Halaman sebelumnya"
+                          disabled={currentPage === 1}
+                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Icon name="chevronLeft" className="h-4 w-4" />
+                        </button>
                         {getPaginationArray(currentPage, totalPages).map((pageNumber, idx) => (
                           <button
                             key={idx}
+                            type="button"
                             onClick={() => typeof pageNumber === "number" && setCurrentPage(pageNumber)}
                             disabled={typeof pageNumber !== "number"}
                             className={cn(
-                              "flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition",
+                              "flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition",
                               currentPage === pageNumber
                                 ? "bg-black text-white"
                                 : typeof pageNumber === "number"
-                                ? "text-gray-500 hover:bg-gray-100"
+                                ? "border border-gray-300 text-gray-600 hover:bg-gray-50"
                                 : "text-gray-400 cursor-default"
                             )}
                           >
                             {pageNumber}
                           </button>
                         ))}
+                        <button
+                          type="button"
+                          aria-label="Halaman berikutnya"
+                          disabled={currentPage === totalPages}
+                          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Icon name="chevronRight" className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
                   )}
@@ -368,28 +382,47 @@ export default function PenjualanPage() {
                   </table>
                   </div>
                   {totalPages > 1 && (
-                    <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3">
-                      <span className="text-sm text-gray-500">
-                        Menampilkan halaman {currentPage} dari total {totalPages} halaman
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-5 py-3">
+                      <span className="text-xs sm:text-sm text-gray-500">
+                        Menampilkan rincian layanan untuk halaman {currentPage} dari {totalPages} halaman transaksi
                       </span>
                       <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label="Halaman sebelumnya"
+                          disabled={currentPage === 1}
+                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Icon name="chevronLeft" className="h-4 w-4" />
+                        </button>
                         {getPaginationArray(currentPage, totalPages).map((pageNumber, idx) => (
                           <button
                             key={idx}
+                            type="button"
                             onClick={() => typeof pageNumber === "number" && setCurrentPage(pageNumber)}
                             disabled={typeof pageNumber !== "number"}
                             className={cn(
-                              "flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition",
+                              "flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition",
                               currentPage === pageNumber
                                 ? "bg-black text-white"
                                 : typeof pageNumber === "number"
-                                ? "text-gray-500 hover:bg-gray-100"
+                                ? "border border-gray-300 text-gray-600 hover:bg-gray-50"
                                 : "text-gray-400 cursor-default"
                             )}
                           >
                             {pageNumber}
                           </button>
                         ))}
+                        <button
+                          type="button"
+                          aria-label="Halaman berikutnya"
+                          disabled={currentPage === totalPages}
+                          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Icon name="chevronRight" className="h-4 w-4" />
+                        </button>
                       </div>
                     </div>
                   )}
@@ -462,7 +495,16 @@ export default function PenjualanPage() {
                     <tr key={sale.id} className="transition hover:bg-gray-50/50">
                       <td className="px-5 py-3 font-medium text-gray-600 whitespace-nowrap">{sale.id}</td>
                       <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{formatDateTime(sale.sale_date)}</td>
-                      <td className="px-5 py-3 font-semibold text-black whitespace-nowrap">{sale.product_name}</td>
+                      <td className="px-5 py-3 font-semibold text-black whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span>{sale.product_name}</span>
+                          {sale.source === "BUNDLED" && (
+                            <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                              Bundling Layanan
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-5 py-3 text-right text-gray-600 whitespace-nowrap">{sale.quantity}</td>
                       <td className="px-5 py-3 text-right font-bold text-black whitespace-nowrap">{formatRupiah(sale.total_price)}</td>
                       <td className="px-5 py-3 text-gray-600 whitespace-nowrap">{sale.cashier_name}</td>
@@ -478,28 +520,47 @@ export default function PenjualanPage() {
               </table>
             </div>
             {totalProductPages > 1 && (
-              <div className="flex items-center justify-between border-t border-gray-100 px-5 py-3">
-                <span className="text-sm text-gray-500">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-5 py-3">
+                <span className="text-xs sm:text-sm text-gray-500">
                   Menampilkan halaman {currentProductPage} dari total {totalProductPages} halaman
                 </span>
                 <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label="Halaman sebelumnya"
+                    disabled={currentProductPage === 1}
+                    onClick={() => setCurrentProductPage((p) => Math.max(1, p - 1))}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Icon name="chevronLeft" className="h-4 w-4" />
+                  </button>
                   {getPaginationArray(currentProductPage, totalProductPages).map((pageNumber, idx) => (
                     <button
                       key={idx}
+                      type="button"
                       onClick={() => typeof pageNumber === "number" && setCurrentProductPage(pageNumber)}
                       disabled={typeof pageNumber !== "number"}
                       className={cn(
-                        "flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium transition",
+                        "flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition",
                         currentProductPage === pageNumber
                           ? "bg-black text-white"
                           : typeof pageNumber === "number"
-                          ? "text-gray-500 hover:bg-gray-100"
+                          ? "border border-gray-300 text-gray-600 hover:bg-gray-50"
                           : "text-gray-400 cursor-default"
                       )}
                     >
                       {pageNumber}
                     </button>
                   ))}
+                  <button
+                    type="button"
+                    aria-label="Halaman berikutnya"
+                    disabled={currentProductPage === totalProductPages}
+                    onClick={() => setCurrentProductPage((p) => Math.min(totalProductPages, p + 1))}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Icon name="chevronRight" className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
             )}
@@ -591,7 +652,6 @@ export default function PenjualanPage() {
           setStartDate(start);
           setEndDate(end);
           setCurrentPage(1);
-          setCurrentServicePage(1);
           setCurrentProductPage(1);
         }}
         initialStartDate={startDate}

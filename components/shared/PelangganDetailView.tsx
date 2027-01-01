@@ -8,12 +8,12 @@ import DateFilterModal from "@/components/admin/DateFilterModal";
 import Avatar from "@/components/admin/Avatar";
 import { formatPrice } from "@/lib/utils/format";
 import { addMinutes } from "@/lib/utils/format";
+import { getPaginationItems } from "@/lib/utils/pagination";
 
 interface Customer {
   customer_id: string;
   name: string;
   phone: string;
-  email: string;
 }
 
 interface Stats {
@@ -111,22 +111,25 @@ export default function PelangganDetailView() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <button
+            type="button"
+            aria-label="Kembali"
             onClick={() => router.back()}
-            className="flex h-9 w-9 items-center justify-center rounded-lg bg-gray-100 text-gray-600 transition hover:bg-gray-200"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 transition hover:bg-gray-200"
           >
             <Icon name="arrowLeft" className="h-4.5 w-4.5" />
           </button>
-          <div>
+          <div className="min-w-0">
             <h1 className="text-xl font-bold text-black">Detail Pelanggan</h1>
             <p className="text-sm text-gray-500">Lihat statistik reservasi dan total belanja pelanggan ini.</p>
           </div>
         </div>
         <button
+          type="button"
           onClick={() => setFilterOpen(true)}
-          className="flex h-9 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-sm font-semibold text-black transition hover:bg-gray-50"
+          className="flex h-9 shrink-0 items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 text-sm font-semibold text-black transition hover:bg-gray-50"
         >
           <Icon name="calendar" className="h-4 w-4" />
           {startDate && endDate ? `${startDate} - ${endDate}` : "Semua Waktu"}
@@ -155,7 +158,6 @@ export default function PelangganDetailView() {
               <p className="text-sm font-semibold text-gray-500 uppercase">Customer</p>
               <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-600">
                 <span className="flex items-center gap-1.5"><Icon name="phone" className="h-4 w-4 text-gray-400" /> {data.customer.phone || "-"}</span>
-                <span className="flex items-center gap-1.5"><Icon name="mail" className="h-4 w-4 text-gray-400" /> {data.customer.email || "-"}</span>
               </div>
             </div>
           </div>
@@ -239,28 +241,34 @@ export default function PelangganDetailView() {
 
             {/* Pagination Controls */}
             {data.pagination.total_pages > 1 && (
-              <div className="flex items-center justify-between px-5 py-4 bg-gray-50 border-t border-gray-100 rounded-b-lg">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 bg-gray-50 border-t border-gray-100 rounded-b-lg">
                 <p className="text-xs font-medium text-gray-500">
                   Menampilkan {(data.pagination.current_page - 1) * data.pagination.per_page + 1} -{" "}
                   {Math.min(data.pagination.current_page * data.pagination.per_page, data.pagination.total_items)} dari {data.pagination.total_items} data
                 </p>
-                <div className="flex gap-2">
+                <div className="flex items-center gap-1.5">
                   <button
+                    type="button"
+                    aria-label="Halaman sebelumnya"
                     onClick={() => setPage(page - 1)}
                     disabled={page === 1}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Icon name="chevronLeft" className="h-4 w-4" />
                   </button>
                   <div className="flex items-center gap-1">
-                    {Array.from({ length: data.pagination.total_pages }, (_, i) => i + 1).map((p) => (
+                    {getPaginationItems(page, data.pagination.total_pages).map((p, idx) => (
                       <button
-                        key={p}
-                        onClick={() => setPage(p)}
+                        key={`${p}-${idx}`}
+                        type="button"
+                        disabled={typeof p !== "number"}
+                        onClick={() => typeof p === "number" && setPage(p)}
                         className={`flex h-8 w-8 items-center justify-center rounded-lg text-xs font-semibold transition ${
                           p === page
                             ? "bg-black text-white"
-                            : "border border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
+                            : typeof p === "number"
+                              ? "border border-gray-300 bg-white text-gray-600 hover:bg-gray-50"
+                              : "cursor-default text-gray-400"
                         }`}
                       >
                         {p}
@@ -268,9 +276,11 @@ export default function PelangganDetailView() {
                     ))}
                   </div>
                   <button
+                    type="button"
+                    aria-label="Halaman berikutnya"
                     onClick={() => setPage(page + 1)}
                     disabled={page === data.pagination.total_pages}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Icon name="chevronRight" className="h-4 w-4" />
                   </button>

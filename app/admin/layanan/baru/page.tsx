@@ -164,7 +164,7 @@ export default function LayananBaruPage() {
           </div>
         </div>
 
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white">
+        <div className="fixed inset-x-0 lg:left-64 bottom-0 z-30 border-t border-gray-200 bg-white">
           <div className="mx-auto flex w-full max-w-5xl items-center justify-end gap-3 px-4 py-3 md:px-6 lg:px-8">
             <button
               type="button"

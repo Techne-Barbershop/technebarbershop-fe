@@ -66,20 +66,18 @@ export default function ProductPickPage() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-gray-50 pb-24">
-      <div className="border-b border-gray-200 bg-white px-5 py-4">
-        <div className="flex items-center gap-4">
-          <Link href="/cashier" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50">
-            <Icon name="arrowLeft" className="h-5 w-5" />
-          </Link>
-          <div>
-            <h1 className="text-xl font-bold text-black">Pilih Produk</h1>
-            <p className="text-sm text-gray-500">Pilih produk yang ingin dibeli.</p>
-          </div>
+    <div className="pb-24">
+      <div className="mb-4 flex items-center gap-3">
+        <Link href="/cashier/order" aria-label="Kembali ke tambah order" className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:bg-gray-50">
+          <Icon name="arrowLeft" className="h-5 w-5" />
+        </Link>
+        <div>
+          <h1 className="text-xl font-bold text-black">Pilih Produk</h1>
+          <p className="text-sm text-gray-500">Pilih produk yang ingin dibeli.</p>
         </div>
       </div>
 
-      <div className="px-5 py-4">
+      <div>
         {loading ? (
           <p className="text-center text-sm text-gray-400 py-10">Memuat produk...</p>
         ) : products.length === 0 ? (
@@ -125,11 +123,23 @@ export default function ProductPickPage() {
                   )}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button type="button" onClick={() => setQty((prev) => ({ ...prev, [p.product_id]: Math.max(0, (prev[p.product_id] ?? 0) - 1) }))} className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 active:scale-95">
-                    <div className="h-4 w-4 justify-center items-center mb-1"> - </div>
+                  <button
+                    type="button"
+                    aria-label={`Kurangi ${p.name}`}
+                    disabled={(qty[p.product_id] ?? 0) === 0}
+                    onClick={() => setQty((prev) => ({ ...prev, [p.product_id]: Math.max(0, (prev[p.product_id] ?? 0) - 1) }))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-base font-bold leading-none text-gray-600 transition hover:bg-gray-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    −
                   </button>
                   <span className="w-8 text-center text-sm font-bold text-black">{qty[p.product_id] ?? 0}</span>
-                  <button type="button" onClick={() => setQty((prev) => ({ ...prev, [p.product_id]: Math.min(p.current_stock, (prev[p.product_id] ?? 0) + 1) }))} className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50 active:scale-95">
+                  <button
+                    type="button"
+                    aria-label={`Tambah ${p.name}`}
+                    disabled={(qty[p.product_id] ?? 0) >= p.current_stock}
+                    onClick={() => setQty((prev) => ({ ...prev, [p.product_id]: Math.min(p.current_stock, (prev[p.product_id] ?? 0) + 1) }))}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 transition hover:bg-gray-50 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
+                  >
                     <Icon name="plus" className="h-4 w-4" />
                   </button>
                 </div>
